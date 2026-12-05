@@ -796,7 +796,7 @@ class MainActivity: Activity() {
    buttons.visibility=View.VISIBLE
    categoryButtons.visibility=View.VISIBLE
    rootPanel.setPadding(dp(12),dp(10),dp(12),dp(10))
-   stagePanel.background=GradientDrawable(GradientDrawable.Orientation.TL_BR,intArrayOf(Color.rgb(10,27,48),Color.rgb(18,47,78))).apply { cornerRadius=dp(18).toFloat(); setStroke(dp(1),Color.argb(150,140,190,235)) }
+   stagePanel.background=GradientDrawable().apply { setColor(Color.argb(72,5,24,58)); cornerRadius=dp(22).toFloat(); setStroke(dp(2),Color.argb(235,255,255,255)) }
   }
  }
 
