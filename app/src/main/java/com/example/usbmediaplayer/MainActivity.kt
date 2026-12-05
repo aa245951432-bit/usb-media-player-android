@@ -319,7 +319,7 @@ class MainActivity: Activity() {
   }
   idlePanel=LinearLayout(this).apply {
    orientation=LinearLayout.VERTICAL; gravity=Gravity.CENTER
-   background=Color.TRANSPARENT
+   background=android.graphics.drawable.ColorDrawable(Color.TRANSPARENT)
    setPadding(dp(14),dp(8),dp(14),dp(8))
   }
   val heroTitle=label("▶",54f,white,true).apply { gravity=Gravity.CENTER }
