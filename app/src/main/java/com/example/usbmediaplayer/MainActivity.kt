@@ -331,7 +331,7 @@ class MainActivity: Activity() {
   videoControlRow.addView(controlButton("音量 −") { (getSystemService(Context.AUDIO_SERVICE) as AudioManager).adjustVolume(AudioManager.ADJUST_LOWER,AudioManager.FLAG_SHOW_UI) },LinearLayout.LayoutParams(0,dp(48),1f))
   videoControlRow.addView(controlButton("音量 +") { (getSystemService(Context.AUDIO_SERVICE) as AudioManager).adjustVolume(AudioManager.ADJUST_RAISE,AudioManager.FLAG_SHOW_UI) },LinearLayout.LayoutParams(0,dp(48),1f))
   videoControls.addView(videoControlRow,LinearLayout.LayoutParams(-1,dp(48)))
-  video.setOnClickListener { if(videoControls.visibility==View.VISIBLE) { handler.removeCallbacks(hideVideoControls); videoControls.visibility=View.GONE } else showVideoControls() }
+  video.setOnClickListener { showVideoControls() }
   videoControls.setOnClickListener { showVideoControls() }
   stagePanel.addView(videoControls,FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM))
   stagePanel.addView(image,FrameLayout.LayoutParams(-1,-1))
