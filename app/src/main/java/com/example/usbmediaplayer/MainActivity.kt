@@ -9,6 +9,10 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.graphics.Color
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.Shader
 import android.graphics.BitmapFactory
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -50,6 +54,38 @@ private class CropVideoView(context:Context):VideoView(context) {
   }
  }
 
+}
+
+private class LandscapeBackdropView(context:Context):View(context) {
+ private val sky=Paint(Paint.ANTI_ALIAS_FLAG)
+ private val mountain=Paint(Paint.ANTI_ALIAS_FLAG)
+ private val lake=Paint(Paint.ANTI_ALIAS_FLAG)
+ private val glow=Paint(Paint.ANTI_ALIAS_FLAG)
+ override fun onDraw(canvas:Canvas) {
+  super.onDraw(canvas)
+  val w=width.toFloat(); val h=height.toFloat()
+  if(w<=0f || h<=0f) return
+  sky.shader=android.graphics.LinearGradient(0f,0f,0f,h,Color.rgb(0,65,220),Color.rgb(111,80,225),Shader.TileMode.CLAMP)
+  canvas.drawRect(0f,0f,w,h,sky); sky.shader=null
+  glow.color=Color.argb(100,255,125,205)
+  canvas.drawOval(w*.58f,h*.08f,w*1.08f,h*.62f,glow)
+  val ridge=Path().apply { moveTo(0f,h*.58f); lineTo(w*.10f,h*.43f); lineTo(w*.17f,h*.49f); lineTo(w*.29f,h*.28f); lineTo(w*.39f,h*.48f); lineTo(w*.51f,h*.55f); lineTo(w*.65f,h*.39f); lineTo(w*.74f,h*.49f); lineTo(w*.91f,h*.32f); lineTo(w,h*.43f); lineTo(w,h*.72f); lineTo(0f,h*.72f); close() }
+  mountain.shader=android.graphics.LinearGradient(0f,h*.28f,0f,h*.74f,Color.rgb(220,231,255),Color.rgb(0,35,125),Shader.TileMode.CLAMP)
+  canvas.drawPath(ridge,mountain); mountain.shader=null
+  val snow=Paint(Paint.ANTI_ALIAS_FLAG).apply { color=Color.rgb(210,232,255); style=Paint.Style.STROKE; strokeWidth=dp(2).toFloat() }
+  val peaks=Path().apply { moveTo(w*.22f,h*.40f); lineTo(w*.29f,h*.28f); lineTo(w*.34f,h*.40f); moveTo(w*.84f,h*.42f); lineTo(w*.91f,h*.32f); lineTo(w*.96f,h*.43f) }
+  canvas.drawPath(peaks,snow)
+  val horizon=h*.63f
+  lake.shader=android.graphics.LinearGradient(0f,horizon,0f,h,Color.rgb(0,105,235),Color.rgb(23,32,160),Shader.TileMode.CLAMP)
+  canvas.drawRect(0f,horizon,w,h,lake); lake.shader=null
+  val reflection=Paint(Paint.ANTI_ALIAS_FLAG).apply { color=Color.argb(70,255,180,245); strokeWidth=dp(2).toFloat() }
+  for(i in 0..10) {
+   val y=horizon+dp(5+i*5).toFloat()
+   canvas.drawLine(w*.08f,y,w*.40f,y,reflection)
+   canvas.drawLine(w*.62f,y,w*.94f,y,reflection)
+  }
+ }
+ private fun dp(v:Int)=(v*resources.displayMetrics.density+0.5f).toInt()
 }
 
 class MainActivity: Activity() {
@@ -283,7 +319,7 @@ class MainActivity: Activity() {
   }
   idlePanel=LinearLayout(this).apply {
    orientation=LinearLayout.VERTICAL; gravity=Gravity.CENTER
-   background=GradientDrawable(GradientDrawable.Orientation.TL_BR,intArrayOf(Color.rgb(0,75,220),Color.rgb(75,100,245),Color.rgb(105,45,205))).apply { cornerRadius=dp(20).toFloat() }
+   background=Color.TRANSPARENT
    setPadding(dp(14),dp(8),dp(14),dp(8))
   }
   val heroTitle=label("▶",54f,white,true).apply { gravity=Gravity.CENTER }
@@ -302,6 +338,7 @@ class MainActivity: Activity() {
    heroLinks.addView(label(t,16f,white,true).apply { gravity=Gravity.CENTER; setPadding(dp(18),dp(4),dp(18),dp(4)); setOnClickListener { if(a=="video") startCategory("video") else if(a=="image") startCategory("image") else { if(items.isNotEmpty()) { activeItems.clear(); activeItems.addAll(items); index=0; play() } } } })
   }
   idlePanel.addView(heroLinks,LinearLayout.LayoutParams(-1,dp(38)))
+  stagePanel.addView(LandscapeBackdropView(this),FrameLayout.LayoutParams(-1,-1))
   stagePanel.addView(video,FrameLayout.LayoutParams(-1,-1))
   stagePanel.addView(image,FrameLayout.LayoutParams(-1,-1))
   stagePanel.addView(idlePanel,FrameLayout.LayoutParams(-1,-1))
