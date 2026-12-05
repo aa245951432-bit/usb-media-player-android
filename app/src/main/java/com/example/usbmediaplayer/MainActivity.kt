@@ -681,7 +681,7 @@ class MainActivity: Activity() {
     runOnUiThread {
      copying=false
      lastCopyStats=stats
-     count.text="视频 "+stats.videos+" 个  图片 "+stats.images+" 张\n复制文件总数 "+stats.total+" 个"
+     count.text="视频 "+stats.videos+" 个  图片 "+stats.images+" 张"
      setStatus("复制完成：视频 "+stats.videos+" 个，图片 "+stats.images+" 张",false)
      scanAndPlay()
     }
