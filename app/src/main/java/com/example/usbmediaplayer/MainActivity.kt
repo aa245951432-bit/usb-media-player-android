@@ -408,7 +408,8 @@ class MainActivity: Activity() {
      copying=false
      getSharedPreferences("usb",0).edit().putString("lastCopiedUsbPath",root.canonicalPath).apply()
      lastUsbPath=root.canonicalPath
-     lastCopyStats=stats\n     count.text="视频 "+stats.videos+" 个  图片 "+stats.images+" 张\\n复制文件总数 "+stats.total+" 个"
+     lastCopyStats=stats
+     count.text="视频 "+stats.videos+" 个  图片 "+stats.images+" 张\n复制文件总数 "+stats.total+" 个"
      setStatus("U盘复制完成，正在整理媒体文件",false)
      scanAndPlay()
     }
@@ -502,7 +503,7 @@ class MainActivity: Activity() {
     runOnUiThread {
      copying=false
      lastCopyStats=stats
-     count.text="视频 "+stats.videos+" 个  图片 "+stats.images+" 张\\n复制文件总数 "+stats.total+" 个"
+     count.text="视频 "+stats.videos+" 个  图片 "+stats.images+" 张\n复制文件总数 "+stats.total+" 个"
      setStatus("复制完成，共更新 "+stats.total+" 个媒体文件",false)
      scanAndPlay()
     }
@@ -573,7 +574,7 @@ class MainActivity: Activity() {
   items.clear(); activeItems.clear(); val base=File(filesDir,"USB内容")
   base.listFiles()?.filter { it.isFile && it.extension.toLowerCase() in setOf("mp4","m4v","3gp","webm","mkv","avi","mov","jpg","jpeg","png","bmp","gif","webp") }
    ?.sortedBy { it.path.toLowerCase() }?.forEach { items.add(it) }
-  val videoCount=items.count { it.extension.toLowerCase() in setOf("mp4","m4v","3gp","webm","mkv","avi","mov") }\n  val imageCount=items.size-videoCount\n  count.text="视频 "+videoCount+" 个  图片 "+imageCount+" 张\\n媒体文件总数 "+items.size+" 个"
+  val videoCount=items.count { it.extension.toLowerCase() in setOf("mp4","m4v","3gp","webm","mkv","avi","mov") }\n  val imageCount=items.size-videoCount\n  count.text="视频 "+videoCount+" 个  图片 "+imageCount+" 张\n媒体文件总数 "+items.size+" 个"
   if(items.isEmpty()) {
    setPlaybackMode(false)
    setStatus("文件已复制，但没有找到可播放的图片或视频",false)
