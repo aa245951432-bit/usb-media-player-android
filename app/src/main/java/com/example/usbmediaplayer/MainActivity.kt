@@ -108,7 +108,7 @@ class MainActivity: Activity() {
    background=rounded(blue,12); setPadding(dp(16),dp(10),dp(16),dp(10))
   }
   headerPanel.addView(label("U盘多媒体播放器",24f,Color.WHITE,true))
-  header.addView(label("本地播放 · 自动拷贝 · 离线运行",13f,Color.rgb(205,226,244)))
+  headerPanel.addView(label("本地播放 · 自动拷贝 · 离线运行",13f,Color.rgb(205,226,244)))
   rootPanel.addView(headerPanel,LinearLayout.LayoutParams(-1,dp(68)))
 
   statusPanel=LinearLayout(this).apply {
@@ -118,9 +118,9 @@ class MainActivity: Activity() {
   statusDot=label("●",17f,orange,true)
   statusPanel.addView(statusDot)
   info=label("请插入U盘",15f,Color.WHITE,true)
-  statusRow.addView(info,LinearLayout.LayoutParams(0,-2,1f))
+  statusPanel.addView(info,LinearLayout.LayoutParams(0,-2,1f))
   count=label("等待设备",12f,Color.LTGRAY)
-  statusRow.addView(count)
+  statusPanel.addView(count)
   rootPanel.addView(statusPanel,LinearLayout.LayoutParams(-1,dp(42)))
 
   stagePanel=FrameLayout(this).apply {
