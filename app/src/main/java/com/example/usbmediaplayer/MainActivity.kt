@@ -87,6 +87,26 @@ class MainActivity: Activity() {
  private var receiverRegistered=false
  private var copying=false
  private var lastUsbPath:String?=null
+ private var pendingUsbRoot:File?=null
+ private var usbCountdownSeconds=10
+ private val autoCopyCountdown=object:Runnable {
+  override fun run() {
+   val root=pendingUsbRoot ?: return
+   if(!root.exists() || !root.isDirectory) {
+    pendingUsbRoot=null
+    setStatus("U盘已移除，自动复制已取消",false)
+    return
+   }
+   if(usbCountdownSeconds<=1) {
+    pendingUsbRoot=null
+    copyUsbPath(root)
+   } else {
+    usbCountdownSeconds--
+    setStatus("已检测到U盘，"+usbCountdownSeconds+"秒后自动覆盖复制…",true)
+    handler.postDelayed(this,1000)
+   }
+  }
+ }
  private val usbPoll=object:Runnable { override fun run() { detectUsbByMountedPathAsync(); handler.postDelayed(this,5000) } }
  private val next=Runnable { advance() }
  private val blue=Color.rgb(16,43,76)
@@ -449,6 +469,8 @@ class MainActivity: Activity() {
       detectionBusy.set(false)
       if(isFinishing || isDestroyed || copying) return@runOnUiThread
       if(root==null || path==null) {
+       handler.removeCallbacks(autoCopyCountdown)
+       pendingUsbRoot=null
        if(lastUsbPath!=null) {
         lastUsbPath=null
         getSharedPreferences("usb",0).edit().remove("lastCopiedUsbPath").apply()
@@ -458,7 +480,7 @@ class MainActivity: Activity() {
       }
       if(path!=lastUsbPath) {
        lastUsbPath=path
-       copyUsbPath(root)
+       scheduleUsbCopy(root)
       }
      }
     } catch(e:Exception) {
@@ -532,6 +554,14 @@ class MainActivity: Activity() {
    } catch (_:Exception) {}
   }
   return null
+ }
+
+ private fun scheduleUsbCopy(root:File) {
+  handler.removeCallbacks(autoCopyCountdown)
+  pendingUsbRoot=root
+  usbCountdownSeconds=10
+  setStatus("已检测到U盘，10秒后自动覆盖复制…",true)
+  handler.postDelayed(autoCopyCountdown,1000)
  }
 
  private fun copyUsbPath(root:File) {
