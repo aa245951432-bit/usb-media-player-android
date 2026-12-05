@@ -33,6 +33,12 @@ class MainActivity: Activity() {
  private lateinit var count:TextView
  private lateinit var buttons:LinearLayout
  private lateinit var statusDot:TextView
+ private lateinit var headerPanel:LinearLayout
+ private lateinit var statusPanel:LinearLayout
+ private lateinit var stagePanel:FrameLayout
+ private lateinit var idlePanel:LinearLayout
+ private lateinit var footerHint:TextView
+ private lateinit var rootPanel:LinearLayout
  private val items=mutableListOf<File>()
  private var index=0
  private var pickerOpen=false
@@ -92,32 +98,32 @@ class MainActivity: Activity() {
  }
 
  private fun buildChineseUi() {
-  val root=LinearLayout(this).apply {
+  rootPanel=LinearLayout(this).apply {
    orientation=LinearLayout.VERTICAL
    setBackgroundColor(Color.rgb(8,20,33))
    setPadding(dp(12),dp(10),dp(12),dp(10))
   }
-  val header=LinearLayout(this).apply {
+  headerPanel=LinearLayout(this).apply {
    orientation=LinearLayout.VERTICAL
    background=rounded(blue,12); setPadding(dp(16),dp(10),dp(16),dp(10))
   }
-  header.addView(label("U盘多媒体播放器",24f,Color.WHITE,true))
+  headerPanel.addView(label("U盘多媒体播放器",24f,Color.WHITE,true))
   header.addView(label("本地播放 · 自动拷贝 · 离线运行",13f,Color.rgb(205,226,244)))
-  root.addView(header,LinearLayout.LayoutParams(-1,dp(68)))
+  rootPanel.addView(headerPanel,LinearLayout.LayoutParams(-1,dp(68)))
 
-  val statusRow=LinearLayout(this).apply {
+  statusPanel=LinearLayout(this).apply {
    orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER_VERTICAL
    setPadding(dp(8),dp(7),dp(8),dp(7))
   }
   statusDot=label("●",17f,orange,true)
-  statusRow.addView(statusDot)
+  statusPanel.addView(statusDot)
   info=label("请插入U盘",15f,Color.WHITE,true)
   statusRow.addView(info,LinearLayout.LayoutParams(0,-2,1f))
   count=label("等待设备",12f,Color.LTGRAY)
   statusRow.addView(count)
-  root.addView(statusRow,LinearLayout.LayoutParams(-1,dp(42)))
+  rootPanel.addView(statusPanel,LinearLayout.LayoutParams(-1,dp(42)))
 
-  val stage=FrameLayout(this).apply {
+  stagePanel=FrameLayout(this).apply {
    background=rounded(Color.rgb(0,0,0),12)
   }
   image=ImageView(this).apply { scaleType=ImageView.ScaleType.FIT_CENTER; visibility=View.GONE }
@@ -125,26 +131,26 @@ class MainActivity: Activity() {
    setOnCompletionListener { advance() }
    setOnErrorListener { _,_,_-> setStatus("视频无法播放，正在切换下一个文件",false); advance(); true }
   }
-  val idle=LinearLayout(this).apply {
+  idlePanel=LinearLayout(this).apply {
    orientation=LinearLayout.VERTICAL; gravity=Gravity.CENTER
    addView(TextView(this@MainActivity).apply { text="USB"; textSize=42f; setTextColor(orange); gravity=Gravity.CENTER; setTypeface(Typeface.DEFAULT,Typeface.BOLD) })
    addView(label("等待U盘或选择本地媒体",18f,Color.WHITE,true).apply { gravity=Gravity.CENTER })
    addView(label("插入U盘后，选择U盘根目录完成首次授权",13f,Color.LTGRAY).apply { gravity=Gravity.CENTER })
   }
-  stage.addView(video,FrameLayout.LayoutParams(-1,-1))
-  stage.addView(image,FrameLayout.LayoutParams(-1,-1))
-  stage.addView(idle,FrameLayout.LayoutParams(-1,-1))
-  root.addView(stage,LinearLayout.LayoutParams(-1,0,1f))
-  stage.tag=idle
+  stagePanel.addView(video,FrameLayout.LayoutParams(-1,-1))
+  stagePanel.addView(image,FrameLayout.LayoutParams(-1,-1))
+  stagePanel.addView(idlePanel,FrameLayout.LayoutParams(-1,-1))
+  rootPanel.addView(stagePanel,LinearLayout.LayoutParams(-1,0,1f))
 
   buttons=LinearLayout(this).apply {
    orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER; setPadding(0,dp(9),0,0)
   }
   buttons.addView(makeButton("选择/更换U盘",blueLight) { chooseUsb() },LinearLayout.LayoutParams(0,dp(48),1f).apply { marginEnd=dp(5) })
   buttons.addView(makeButton("重新复制",orange) { savedUri()?.let { copyUsb(it) } ?: chooseUsb() },LinearLayout.LayoutParams(0,dp(48),1f).apply { marginStart=dp(5) })
-  root.addView(buttons,LinearLayout.LayoutParams(-1,dp(57)))
-  root.addView(label("支持视频与图片混合循环播放",12f,Color.rgb(155,177,197)).apply { gravity=Gravity.CENTER },LinearLayout.LayoutParams(-1,dp(22)))
-  setContentView(root)
+  rootPanel.addView(buttons,LinearLayout.LayoutParams(-1,dp(57)))
+  footerHint=label("支持视频与图片混合循环播放",12f,Color.rgb(155,177,197)).apply { gravity=Gravity.CENTER }
+  rootPanel.addView(footerHint,LinearLayout.LayoutParams(-1,dp(22)))
+  setContentView(rootPanel)
  }
 
  private fun setStatus(message:String,active:Boolean) {
@@ -355,22 +361,48 @@ class MainActivity: Activity() {
   }
   return n
  }
+ private fun setPlaybackMode(playing:Boolean) {
+  if(playing) {
+   idlePanel.visibility=View.GONE
+   headerPanel.visibility=View.GONE
+   statusPanel.visibility=View.GONE
+   buttons.visibility=View.GONE
+   footerHint.visibility=View.GONE
+   rootPanel.setPadding(0,0,0,0)
+   stagePanel.background=null
+   val lp=stagePanel.layoutParams as LinearLayout.LayoutParams
+   lp.height=0
+   lp.weight=1f
+   stagePanel.layoutParams=lp
+  } else {
+   idlePanel.visibility=View.VISIBLE
+   headerPanel.visibility=View.VISIBLE
+   statusPanel.visibility=View.VISIBLE
+   buttons.visibility=View.VISIBLE
+   footerHint.visibility=View.VISIBLE
+   rootPanel.setPadding(dp(12),dp(10),dp(12),dp(10))
+   stagePanel.background=rounded(Color.rgb(0,0,0),12)
+  }
+ }
+
  private fun scanAndPlay() {
   items.clear(); val base=File(filesDir,"USB内容")
   base.walkTopDown().filter { it.isFile && it.extension.toLowerCase() in setOf("mp4","m4v","3gp","webm","mkv","avi","mov","jpg","jpeg","png","bmp","gif","webp") }
    .sortedBy { it.path.toLowerCase() }.forEach { items.add(it) }
   count.text="媒体文件："+items.size+" 个"
   if(items.isEmpty()) {
+   setPlaybackMode(false)
    setStatus("文件已复制，但没有找到可播放的图片或视频",false)
    buttons.visibility=View.VISIBLE
   } else {
+   setPlaybackMode(true)
    setStatus("复制完成，开始自动播放",false)
-   buttons.visibility=View.GONE
    index=0; play()
   }
  }
  private fun play() {
   if(items.isEmpty()) return
+  setPlaybackMode(true)
   handler.removeCallbacks(next)
   val f=items[index%items.size]; val ext=f.extension.toLowerCase()
   if(ext in setOf("jpg","jpeg","png","bmp","gif","webp")) {
