@@ -64,6 +64,8 @@ class MainActivity: Activity() {
  private lateinit var statusPanel:LinearLayout
  private lateinit var stagePanel:FrameLayout
  private lateinit var hiddenMenuHotspot:View
+ private lateinit var usbRemovedOverlay:TextView
+ private val hideUsbRemoved=Runnable { if(::usbRemovedOverlay.isInitialized) usbRemovedOverlay.visibility=View.GONE }
  private lateinit var idlePanel:LinearLayout
  private lateinit var rootPanel:LinearLayout
  private val items=mutableListOf<File>()
@@ -92,7 +94,7 @@ class MainActivity: Activity() {
      },1200)
     }
     Intent.ACTION_MEDIA_EJECT, Intent.ACTION_MEDIA_UNMOUNTED ->
-     setStatus("U盘已拔出，本机已保存的文件仍可播放", false)
+     showUsbRemovedMessage()
    }
   }
  }
@@ -192,6 +194,18 @@ class MainActivity: Activity() {
   stagePanel.addView(video,FrameLayout.LayoutParams(-1,-1,Gravity.CENTER).apply { gravity=Gravity.CENTER })
   stagePanel.addView(image,FrameLayout.LayoutParams(-1,-1))
   stagePanel.addView(idlePanel,FrameLayout.LayoutParams(-1,-1))
+  usbRemovedOverlay=TextView(this).apply {
+   text="U盘已拔出"
+   textSize=26f
+   setTextColor(Color.WHITE)
+   gravity=Gravity.CENTER
+   setTypeface(Typeface.DEFAULT,Typeface.BOLD)
+   setPadding(dp(30),dp(16),dp(30),dp(16))
+   background=rounded(Color.argb(210,20,35,50),14)
+   visibility=View.GONE
+   isClickable=false
+  }
+  stagePanel.addView(usbRemovedOverlay,FrameLayout.LayoutParams(-2,-2,Gravity.CENTER))
   rootPanel.addView(stagePanel,LinearLayout.LayoutParams(-1,0,1f))
 
   buttons=LinearLayout(this).apply {
@@ -212,6 +226,17 @@ class MainActivity: Activity() {
   rootPanel.addView(categoryButtons,LinearLayout.LayoutParams(-1,dp(132)))
   rootPanel.addView(buttons,LinearLayout.LayoutParams(-1,dp(82)))
   setContentView(rootPanel)
+ }
+
+ private fun showUsbRemovedMessage() {
+  runOnUiThread {
+   handler.removeCallbacks(hideUsbRemoved)
+   if(::usbRemovedOverlay.isInitialized) {
+    usbRemovedOverlay.text="U盘已拔出"
+    usbRemovedOverlay.visibility=View.VISIBLE
+    handler.postDelayed(hideUsbRemoved,2000)
+   }
+  }
  }
 
  private fun setStatus(message:String,active:Boolean) {
@@ -243,7 +268,7 @@ class MainActivity: Activity() {
   if(root==null) {
    if(lastUsbPath!=null) {
     lastUsbPath=null
-    setStatus("未检测到U盘，请插入U盘",false)
+    showUsbRemovedMessage()
    }
    return
   }
