@@ -292,7 +292,7 @@ class MainActivity: Activity() {
 
  private fun copyUsbPath(root:File) {
   copying=true
-  setStatus("检测到U盘："+root.name+"，正在复制全部文件…",true)
+  setStatus("检测到U盘："+root.name+"，正在检查视频和图片…",true)
   buttons.visibility=View.VISIBLE
   worker.execute {
    try {
@@ -342,24 +342,12 @@ class MainActivity: Activity() {
  private fun copyFileTree(source:File,target:File,usbRoot:File):Int {
   var count=0
   val canonical=try { source.canonicalFile } catch (_:Exception) { return 0 }
-  if(!canonical.path.startsWith(usbRoot.path)) return 0
-  if(source.isDirectory) {
-   if(!target.exists() && !target.mkdirs()) error("无法创建目录："+target.name)
-   val children=source.listFiles() ?: error("无法读取U盘目录："+source.name)
-   for(child in children) {
-    // Avoid copying filesystem bookkeeping entries.
-    if(child.name=="." || child.name=="..") continue
-    count+=copyFileTree(child,File(target,child.name),usbRoot)
-   }
-  } else if(source.isFile) {
-   val changed=!target.exists() || target.length()!=source.length() ||
-       (source.lastModified()>0 && target.lastModified()!=source.lastModified())
-   if(changed) {
-    source.inputStream().buffered().use { input -> FileOutputStream(target).buffered().use { output -> input.copyTo(output) } }
-    target.setLastModified(source.lastModified())
-    count++
-   }
-  }
+  if(canonical.parentFile?.canonicalFile != usbRoot.canonicalFile || !source.isFile) return 0
+  if(source.extension.toLowerCase() !in setOf("mp4","m4v","3gp","webm","mkv","avi","mov","jpg","jpeg","png","bmp","gif","webp")) return 0
+  val out=File(target,source.name)
+  source.inputStream().buffered().use { input -> FileOutputStream(out).buffered().use { output -> input.copyTo(output) } }
+  target.setLastModified(source.lastModified())
+  count++
   return count
  }
 
@@ -384,7 +372,7 @@ class MainActivity: Activity() {
   }
  }
  private fun copyUsb(uri:Uri) {
-  setStatus("正在复制U盘全部文件…",true)
+  setStatus("正在检查U盘根目录的视频和图片…",true)
   buttons.visibility=View.VISIBLE
   worker.execute {
    try {
@@ -406,21 +394,20 @@ class MainActivity: Activity() {
  }
  private fun copyTree(src:DocumentFile,dst:File):Int {
   var n=0
+  val mediaExt=setOf("mp4","m4v","3gp","webm","mkv","avi","mov","jpg","jpeg","png","bmp","gif","webp")
   for(f in src.listFiles()) {
+   if(!f.isFile) continue
    val name=(f.name ?: "未命名文件").replace("/","_").replace("\\","_")
+   if(name.substringAfterLast('.', "").toLowerCase() !in mediaExt) continue
    val out=File(dst,name)
-   if(f.isDirectory) {
-    if(!out.mkdirs() && !out.isDirectory) error("无法创建目录："+name)
-    n+=copyTree(f,out)
-   } else if(f.isFile) {
-    val input=contentResolver.openInputStream(f.uri) ?: error("无法读取文件："+name)
-    input.use { stream -> FileOutputStream(out).use { stream.copyTo(it) } }
-    if(f.lastModified()>0) out.setLastModified(f.lastModified())
-    n++
-   }
+   val input=contentResolver.openInputStream(f.uri) ?: error("无法读取媒体文件："+name)
+   input.use { stream -> FileOutputStream(out).use { stream.copyTo(it) } }
+   if(f.lastModified()>0) out.setLastModified(f.lastModified())
+   n++
   }
   return n
  }
+
  private fun setPlaybackMode(playing:Boolean) {
   if(playing) {
    idlePanel.visibility=View.GONE
@@ -449,7 +436,7 @@ class MainActivity: Activity() {
 
  private fun scanAndPlay() {
   items.clear(); activeItems.clear(); val base=File(filesDir,"USB内容")
-  base.walkTopDown().filter { it.isFile && it.extension.toLowerCase() in setOf("mp4","m4v","3gp","webm","mkv","avi","mov","jpg","jpeg","png","bmp","gif","webp") }
+  base.listFiles()?.filter { it.isFile && it.extension.toLowerCase() in setOf("mp4","m4v","3gp","webm","mkv","avi","mov","jpg","jpeg","png","bmp","gif","webp") }
    .sortedBy { it.path.toLowerCase() }.forEach { items.add(it) }
   count.text="媒体文件："+items.size+" 个"
   if(items.isEmpty()) {
