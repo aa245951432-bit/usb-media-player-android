@@ -21,7 +21,7 @@ android {
   minSdk 23
   targetSdk 28
   versionCode 30
-  versionName '1.1.0'
+  versionName '1.1.0' // approved V1.1.0 build
  }
  compileOptions {
   sourceCompatibility JavaVersion.VERSION_17
