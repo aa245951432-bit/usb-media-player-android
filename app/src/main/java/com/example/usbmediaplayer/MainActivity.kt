@@ -437,7 +437,7 @@ class MainActivity: Activity() {
  private fun scanAndPlay() {
   items.clear(); activeItems.clear(); val base=File(filesDir,"USB内容")
   base.listFiles()?.filter { it.isFile && it.extension.toLowerCase() in setOf("mp4","m4v","3gp","webm","mkv","avi","mov","jpg","jpeg","png","bmp","gif","webp") }
-   .sortedBy { it.path.toLowerCase() }.forEach { items.add(it) }
+   ?.sortedBy { it.path.toLowerCase() }?.forEach { items.add(it) }
   count.text="媒体文件："+items.size+" 个"
   if(items.isEmpty()) {
    setPlaybackMode(false)
