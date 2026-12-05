@@ -380,6 +380,7 @@ class MainActivity: Activity() {
  }
 
  private fun copyUsbPath(root:File) {
+  if(copying) return
   copying=true
   setStatus("检测到U盘："+root.name+"，正在检查视频和图片…",true)
   buttons.visibility=View.VISIBLE
@@ -469,6 +470,8 @@ class MainActivity: Activity() {
   }
  }
  private fun copyUsb(uri:Uri) {
+  if(copying) return
+  copying=true
   setStatus("正在检查U盘根目录的视频和图片…",true)
   buttons.visibility=View.VISIBLE
   worker.execute {
@@ -478,11 +481,13 @@ class MainActivity: Activity() {
     val dest=File(filesDir,"USB内容")
     val n=replaceWithFreshCopy(dest) { staging -> copyTree(root,staging) }
     runOnUiThread {
+     copying=false
      setStatus("复制完成，已更新 $n 个文件",false)
      count.text="正在整理媒体文件"
      scanAndPlay()
     }
    } catch(e:Exception) { runOnUiThread {
+    copying=false
     setStatus("读取失败："+(e.message ?: "请重新授权U盘"),false)
     buttons.visibility=View.VISIBLE
     getSharedPreferences("usb",0).edit().remove("tree").apply()
