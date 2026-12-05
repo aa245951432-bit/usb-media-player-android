@@ -559,6 +559,9 @@ class MainActivity: Activity() {
  private fun scheduleUsbCopy(root:File) {
   handler.removeCallbacks(autoCopyCountdown)
   pendingUsbRoot=root
+  // Mark the mounted path immediately so the 5-second USB poll does not restart
+  // the 10-second countdown while the same drive remains connected.
+  lastUsbPath=try { root.canonicalPath } catch (_:Exception) { root.absolutePath }
   usbCountdownSeconds=10
   setStatus("已检测到U盘，10秒后自动覆盖复制…",true)
   handler.postDelayed(autoCopyCountdown,1000)
