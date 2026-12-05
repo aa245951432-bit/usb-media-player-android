@@ -73,6 +73,11 @@ class MainActivity: Activity() {
  private lateinit var usbRemovedOverlay:TextView
  private val hideUsbRemoved=Runnable { if(::usbRemovedOverlay.isInitialized) usbRemovedOverlay.visibility=View.GONE }
  private lateinit var idlePanel:LinearLayout
+ private lateinit var currentMediaLabel:TextView
+ private lateinit var mediaDetailLabel:TextView
+ private lateinit var progressLabel:TextView
+ private lateinit var playbackProgress:SeekBar
+ private var draggingProgress=false
  private lateinit var rootPanel:LinearLayout
  private val items=mutableListOf<File>()
  private val activeItems=mutableListOf<File>()
@@ -199,11 +204,58 @@ class MainActivity: Activity() {
    setOnErrorListener { _,_,_-> setStatus("视频无法播放，正在切换下一个文件",false); advance(); true }
   }
   idlePanel=LinearLayout(this).apply {
-   orientation=LinearLayout.VERTICAL; gravity=Gravity.CENTER
-   addView(TextView(this@MainActivity).apply { text="USB"; textSize=42f; setTextColor(orange); gravity=Gravity.CENTER; setTypeface(Typeface.DEFAULT,Typeface.BOLD) })
-   addView(label("等待U盘或选择本地媒体",18f,Color.WHITE,true).apply { gravity=Gravity.CENTER })
-   addView(label("插入U盘后，选择U盘根目录完成首次授权",13f,Color.LTGRAY).apply { gravity=Gravity.CENTER })
+   orientation=LinearLayout.VERTICAL
+   gravity=Gravity.CENTER
+   setPadding(dp(8),dp(8),dp(8),dp(8))
+   background=GradientDrawable(GradientDrawable.Orientation.TL_BR,intArrayOf(Color.rgb(20,82,166),Color.rgb(37,65,150),Color.rgb(104,70,180))).apply { cornerRadius=dp(18).toFloat(); setStroke(dp(1),Color.argb(170,210,235,255)) }
   }
+  val dashboard=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER; weightSum=10f }
+  val previewPanel=LinearLayout(this).apply {
+   orientation=LinearLayout.VERTICAL; gravity=Gravity.CENTER
+   background=GradientDrawable(GradientDrawable.Orientation.TL_BR,intArrayOf(Color.rgb(23,117,207),Color.rgb(61,92,193),Color.rgb(121,83,190))).apply { cornerRadius=dp(14).toFloat(); setStroke(dp(1),Color.argb(190,220,245,255)) }
+   setPadding(dp(10),dp(10),dp(10),dp(10))
+  }
+  previewPanel.addView(TextView(this).apply { text="▶"; textSize=48f; gravity=Gravity.CENTER; setTextColor(Color.WHITE) },LinearLayout.LayoutParams(-1,0,1f))
+  previewPanel.addView(label("多媒体展示播放系统",20f,Color.WHITE,true).apply { gravity=Gravity.CENTER })
+  previewPanel.addView(label("插入U盘后自动更新媒体内容",12f,Color.rgb(220,238,255)).apply { gravity=Gravity.CENTER })
+  dashboard.addView(previewPanel,LinearLayout.LayoutParams(0,-1,4.6f).apply { marginEnd=dp(8) })
+  val detailPanel=LinearLayout(this).apply {
+   orientation=LinearLayout.VERTICAL
+   background=GradientDrawable(GradientDrawable.Orientation.TL_BR,intArrayOf(Color.argb(225,28,77,151),Color.argb(225,53,64,139))).apply { cornerRadius=dp(14).toFloat(); setStroke(dp(1),Color.argb(180,210,235,255)) }
+   setPadding(dp(10),dp(8),dp(10),dp(8))
+  }
+  val tabRow=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL }
+  tabRow.addView(makeButton("当前播放",Color.rgb(18,145,220)) { showCurrentMediaInfo() },LinearLayout.LayoutParams(0,dp(42),1f).apply { marginEnd=dp(4) })
+  tabRow.addView(makeButton("播放列表",Color.rgb(38,91,166)) { showMediaPlaylist() },LinearLayout.LayoutParams(0,dp(42),1f).apply { marginEnd=dp(4) })
+  tabRow.addView(makeButton("图片缩略图",Color.rgb(38,91,166)) { showImageThumbnails() },LinearLayout.LayoutParams(0,dp(42),1f))
+  detailPanel.addView(tabRow)
+  currentMediaLabel=label("当前没有播放媒体",16f,Color.WHITE,true)
+  detailPanel.addView(currentMediaLabel,LinearLayout.LayoutParams(-1,dp(48)))
+  mediaDetailLabel=label("视频和图片将显示在这里",13f,Color.rgb(220,236,255))
+  detailPanel.addView(mediaDetailLabel,LinearLayout.LayoutParams(-1,0,1f))
+  progressLabel=label("播放进度  00:00 / 00:00",12f,Color.WHITE)
+  detailPanel.addView(progressLabel)
+  playbackProgress=SeekBar(this).apply {
+   max=1000
+   progressTintList=android.content.res.ColorStateList.valueOf(Color.rgb(37,205,255))
+   thumbTintList=android.content.res.ColorStateList.valueOf(Color.WHITE)
+   setOnSeekBarChangeListener(object:SeekBar.OnSeekBarChangeListener {
+    override fun onStartTrackingTouch(seekBar:SeekBar?) { draggingProgress=true }
+    override fun onStopTrackingTouch(seekBar:SeekBar?) {
+     draggingProgress=false
+     try { if(video.visibility==View.VISIBLE && video.duration>0) video.seekTo((video.duration*playbackProgress.progress)/1000) } catch (_:Exception) {}
+    }
+    override fun onProgressChanged(seekBar:SeekBar?,value:Int,fromUser:Boolean) {}
+   })
+  }
+  detailPanel.addView(playbackProgress,LinearLayout.LayoutParams(-1,dp(34)))
+  val controlRow=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER }
+  controlRow.addView(makeButton("上一项",Color.rgb(34,100,184)) { previous() },LinearLayout.LayoutParams(0,dp(42),1f).apply { marginEnd=dp(5) })
+  controlRow.addView(makeButton("暂停/继续",Color.rgb(18,145,220)) { togglePlayback() },LinearLayout.LayoutParams(0,dp(42),1f).apply { marginEnd=dp(5) })
+  controlRow.addView(makeButton("下一项",Color.rgb(34,100,184)) { advance() },LinearLayout.LayoutParams(0,dp(42),1f))
+  detailPanel.addView(controlRow)
+  dashboard.addView(detailPanel,LinearLayout.LayoutParams(0,-1,5.4f).apply { marginStart=dp(8) })
+  idlePanel.addView(dashboard,LinearLayout.LayoutParams(-1,-1))
   stagePanel.addView(video,FrameLayout.LayoutParams(-1,-1,Gravity.CENTER).apply { gravity=Gravity.CENTER })
   stagePanel.addView(image,FrameLayout.LayoutParams(-1,-1))
   stagePanel.addView(idlePanel,FrameLayout.LayoutParams(-1,-1))
@@ -265,6 +317,75 @@ class MainActivity: Activity() {
   rootPanel.addView(categoryButtons,LinearLayout.LayoutParams(-1,dp(132)))
   rootPanel.addView(buttons,LinearLayout.LayoutParams(-1,dp(82)))
   setContentView(rootPanel)
+  handler.removeCallbacks(progressUpdater)
+  handler.post(progressUpdater)
+ }
+
+ private fun showCurrentMediaInfo() {
+  val f=activeItems.getOrNull(index)
+  if(f==null) {
+   currentMediaLabel.text="当前没有播放媒体"
+   mediaDetailLabel.text="请插入U盘或选择媒体内容"
+   return
+  }
+  val ext=f.extension.toUpperCase()
+  currentMediaLabel.text="正在播放："+f.name
+  mediaDetailLabel.text="文件类型："+ext+"\n文件名称："+f.name+"\n媒体位置：设备本地"
+ }
+ private fun showMediaPlaylist() {
+  if(items.isEmpty()) { setStatus("播放列表为空，请先插入U盘",false); return }
+  val names=items.mapIndexed { i,f -> (i+1).toString()+". "+f.name }.toTypedArray()
+  AlertDialog.Builder(this).setTitle("播放列表（"+items.size+"）").setItems(names) { _,which ->
+   val selected=items[which]
+   activeItems.clear()
+   activeItems.addAll(items)
+   index=items.indexOf(selected).coerceAtLeast(0)
+   play()
+  }.setNegativeButton("关闭",null).show()
+ }
+ private fun showImageThumbnails() {
+  val pics=items.filter { it.extension.toLowerCase() in setOf("jpg","jpeg","png","bmp","gif","webp") }
+  if(pics.isEmpty()) { setStatus("当前没有图片可预览",false); return }
+  val names=pics.mapIndexed { i,f -> (i+1).toString()+". "+f.name }.toTypedArray()
+  AlertDialog.Builder(this).setTitle("图片缩略图列表（"+pics.size+"）").setItems(names) { _,which ->
+   activeItems.clear()
+   activeItems.addAll(pics)
+   index=which
+   play()
+  }.setNegativeButton("关闭",null).show()
+ }
+ private fun previous() {
+  if(activeItems.isNotEmpty()) { index=(index-1+activeItems.size)%activeItems.size; play() }
+ }
+ private fun togglePlayback() {
+  try {
+   if(video.visibility==View.VISIBLE) {
+    if(video.isPlaying) video.pause() else video.start()
+   } else if(image.visibility==View.VISIBLE) {
+    if(handler.hasCallbacks(next)) handler.removeCallbacks(next) else handler.postDelayed(next,8000)
+   } else if(items.isNotEmpty()) {
+    activeItems.clear(); activeItems.addAll(items); index=0; play()
+   } else setStatus("请先插入U盘",false)
+  } catch(e:Exception) { setStatus("播放控制暂不可用",false) }
+ }
+ private val progressUpdater=object:Runnable {
+  override fun run() {
+   if(::video.isInitialized && video.visibility==View.VISIBLE) {
+    try {
+     val duration=video.duration
+     val position=video.currentPosition
+     if(duration>0) {
+      if(!draggingProgress) playbackProgress.progress=(position*1000/duration).coerceIn(0,1000)
+      progressLabel.text="播放进度  "+formatTime(position)+" / "+formatTime(duration)
+     }
+    } catch (_:Exception) {}
+   }
+   handler.postDelayed(this,1000)
+  }
+ }
+ private fun formatTime(ms:Int):String {
+  val seconds=(ms.coerceAtLeast(0)/1000)
+  return String.format("%02d:%02d",seconds/60,seconds%60)
  }
 
  private fun showUsbRemovedMessage() {
@@ -580,6 +701,7 @@ class MainActivity: Activity() {
   val imageCount=items.size-videoCount
   count.text="视频 "+videoCount+" 个  图片 "+imageCount+" 张"
   if(items.isEmpty()) {
+   showCurrentMediaInfo()
    setPlaybackMode(false)
    setStatus("文件已复制，但没有找到可播放的图片或视频",false)
    buttons.visibility=View.VISIBLE
@@ -623,6 +745,7 @@ class MainActivity: Activity() {
 
  private fun play() {
   if(activeItems.isEmpty()) return
+  showCurrentMediaInfo()
   setPlaybackMode(true)
   handler.removeCallbacks(next)
   val f=activeItems[index%activeItems.size]; val ext=f.extension.toLowerCase()
@@ -638,6 +761,7 @@ class MainActivity: Activity() {
  override fun onDestroy() {
   handler.removeCallbacks(next)
   handler.removeCallbacks(usbPoll)
+  handler.removeCallbacks(progressUpdater)
   worker.shutdown()
   detectionWorker.shutdown()
   super.onDestroy()
