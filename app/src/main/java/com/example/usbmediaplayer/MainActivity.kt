@@ -9,6 +9,8 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.graphics.Color
+import android.graphics.BitmapFactory
+import android.util.Base64
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
@@ -100,6 +102,30 @@ class MainActivity: Activity() {
   background=rounded(color,10); setPadding(dp(10),dp(7),dp(10),dp(7))
   setOnClickListener { action() }
  }
+ private fun makeF135Button(title:String,iconName:String?,color:Int,action:()->Unit):LinearLayout {
+  val tile=LinearLayout(this).apply {
+   orientation=LinearLayout.VERTICAL; gravity=Gravity.CENTER
+   background=rounded(color,10); isClickable=true; isFocusable=true
+   setPadding(dp(4),dp(5),dp(4),dp(5))
+  }
+  val icon=ImageView(this).apply {
+   scaleType=ImageView.ScaleType.FIT_CENTER
+   if(iconName!=null) {
+    try {
+     val data=assets.open("f135_"+iconName+".png").use { it.readBytes() }
+     setImageBitmap(BitmapFactory.decodeByteArray(data,0,data.size))
+    } catch (_:Exception) {}
+   } else {
+    setImageDrawable(null)
+   }
+  }
+  if(iconName==null) {
+   tile.addView(TextView(this).apply { text="⚙"; textSize=30f; gravity=Gravity.CENTER; setTextColor(Color.WHITE) },LinearLayout.LayoutParams(dp(42),dp(42)))
+  } else tile.addView(icon,LinearLayout.LayoutParams(dp(42),dp(42)))
+  tile.addView(TextView(this).apply { text=title; textSize=13f; setTextColor(Color.WHITE); gravity=Gravity.CENTER; setTypeface(Typeface.DEFAULT,Typeface.BOLD) })
+  tile.setOnClickListener { action() }
+  return tile
+ }
 
  private fun buildChineseUi() {
   rootPanel=LinearLayout(this).apply {
@@ -149,14 +175,14 @@ class MainActivity: Activity() {
   buttons=LinearLayout(this).apply {
    orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER; setPadding(0,dp(9),0,0)
   }
-  buttons.addView(makeButton("选择/更换U盘",blueLight) { chooseUsb() },LinearLayout.LayoutParams(0,dp(48),1f).apply { marginEnd=dp(5) })
-  buttons.addView(makeButton("重新复制",orange) { savedUri()?.let { copyUsb(it) } ?: chooseUsb() },LinearLayout.LayoutParams(0,dp(48),1f).apply { marginStart=dp(5) })
+  buttons.addView(makeF135Button("选择/更换U盘","usb",blueLight) { chooseUsb() },LinearLayout.LayoutParams(0,dp(62),1f).apply { marginEnd=dp(5) })
+  buttons.addView(makeF135Button("重新复制",null,orange) { savedUri()?.let { copyUsb(it) } ?: chooseUsb() },LinearLayout.LayoutParams(0,dp(62),1f).apply { marginStart=dp(5) })
   categoryButtons=LinearLayout(this).apply {
    orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER; setPadding(0,dp(7),0,0)
   }
-  categoryButtons.addView(makeButton("🎬 视频播放",blueLight) { startCategory("video") },LinearLayout.LayoutParams(0,dp(48),1f).apply { marginEnd=dp(4) })
-  categoryButtons.addView(makeButton("🖼 图片浏览",blueLight) { startCategory("image") },LinearLayout.LayoutParams(0,dp(48),1f).apply { marginStart=dp(4); marginEnd=dp(4) })
-  categoryButtons.addView(makeButton("⚙ 播放设置",orange) { showPlaybackSettings() },LinearLayout.LayoutParams(0,dp(48),1f).apply { marginStart=dp(4) })
+  categoryButtons.addView(makeF135Button("视频播放","video",blueLight) { startCategory("video") },LinearLayout.LayoutParams(0,dp(68),1f).apply { marginEnd=dp(4) })
+  categoryButtons.addView(makeF135Button("图片浏览","photo",blueLight) { startCategory("image") },LinearLayout.LayoutParams(0,dp(68),1f).apply { marginStart=dp(4); marginEnd=dp(4) })
+  categoryButtons.addView(makeF135Button("播放设置",null,orange) { showPlaybackSettings() },LinearLayout.LayoutParams(0,dp(68),1f).apply { marginStart=dp(4) })
   rootPanel.addView(categoryButtons,LinearLayout.LayoutParams(-1,dp(55)))
   rootPanel.addView(buttons,LinearLayout.LayoutParams(-1,dp(57)))
   footerHint=label("支持视频与图片混合循环播放",12f,Color.rgb(155,177,197)).apply { gravity=Gravity.CENTER }
