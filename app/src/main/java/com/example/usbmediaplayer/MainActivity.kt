@@ -11,6 +11,7 @@ import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
+import android.media.MediaPlayer
 import android.os.Bundle
 import android.os.Handler
 import android.os.Environment
@@ -32,6 +33,7 @@ class MainActivity: Activity() {
  private lateinit var info:TextView
  private lateinit var count:TextView
  private lateinit var buttons:LinearLayout
+ private lateinit var categoryButtons:LinearLayout
  private lateinit var statusDot:TextView
  private lateinit var headerPanel:LinearLayout
  private lateinit var statusPanel:LinearLayout
@@ -40,6 +42,7 @@ class MainActivity: Activity() {
  private lateinit var footerHint:TextView
  private lateinit var rootPanel:LinearLayout
  private val items=mutableListOf<File>()
+ private val activeItems=mutableListOf<File>()
  private var index=0
  private var pickerOpen=false
  private var receiverRegistered=false
@@ -126,7 +129,7 @@ class MainActivity: Activity() {
   stagePanel=FrameLayout(this).apply {
    background=rounded(Color.rgb(0,0,0),12)
   }
-  image=ImageView(this).apply { scaleType=ImageView.ScaleType.FIT_CENTER; visibility=View.GONE }
+  image=ImageView(this).apply { scaleType=ImageView.ScaleType.CENTER_CROP; visibility=View.GONE }
   video=VideoView(this).apply {
    setOnCompletionListener { advance() }
    setOnErrorListener { _,_,_-> setStatus("视频无法播放，正在切换下一个文件",false); advance(); true }
@@ -147,6 +150,13 @@ class MainActivity: Activity() {
   }
   buttons.addView(makeButton("选择/更换U盘",blueLight) { chooseUsb() },LinearLayout.LayoutParams(0,dp(48),1f).apply { marginEnd=dp(5) })
   buttons.addView(makeButton("重新复制",orange) { savedUri()?.let { copyUsb(it) } ?: chooseUsb() },LinearLayout.LayoutParams(0,dp(48),1f).apply { marginStart=dp(5) })
+  categoryButtons=LinearLayout(this).apply {
+   orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER; setPadding(0,dp(7),0,0)
+  }
+  categoryButtons.addView(makeButton("🎬 视频播放",blueLight) { startCategory("video") },LinearLayout.LayoutParams(0,dp(48),1f).apply { marginEnd=dp(4) })
+  categoryButtons.addView(makeButton("🖼 图片浏览",blueLight) { startCategory("image") },LinearLayout.LayoutParams(0,dp(48),1f).apply { marginStart=dp(4); marginEnd=dp(4) })
+  categoryButtons.addView(makeButton("🔁 混合播放",orange) { startCategory("all") },LinearLayout.LayoutParams(0,dp(48),1f).apply { marginStart=dp(4) })
+  rootPanel.addView(categoryButtons,LinearLayout.LayoutParams(-1,dp(55)))
   rootPanel.addView(buttons,LinearLayout.LayoutParams(-1,dp(57)))
   footerHint=label("支持视频与图片混合循环播放",12f,Color.rgb(155,177,197)).apply { gravity=Gravity.CENTER }
   rootPanel.addView(footerHint,LinearLayout.LayoutParams(-1,dp(22)))
@@ -367,6 +377,7 @@ class MainActivity: Activity() {
    headerPanel.visibility=View.GONE
    statusPanel.visibility=View.GONE
    buttons.visibility=View.GONE
+   categoryButtons.visibility=View.GONE
    footerHint.visibility=View.GONE
    rootPanel.setPadding(0,0,0,0)
    stagePanel.background=null
@@ -379,6 +390,7 @@ class MainActivity: Activity() {
    headerPanel.visibility=View.VISIBLE
    statusPanel.visibility=View.VISIBLE
    buttons.visibility=View.VISIBLE
+   categoryButtons.visibility=View.VISIBLE
    footerHint.visibility=View.VISIBLE
    rootPanel.setPadding(dp(12),dp(10),dp(12),dp(10))
    stagePanel.background=rounded(Color.rgb(0,0,0),12)
@@ -386,7 +398,7 @@ class MainActivity: Activity() {
  }
 
  private fun scanAndPlay() {
-  items.clear(); val base=File(filesDir,"USB内容")
+  items.clear(); activeItems.clear(); val base=File(filesDir,"USB内容")
   base.walkTopDown().filter { it.isFile && it.extension.toLowerCase() in setOf("mp4","m4v","3gp","webm","mkv","avi","mov","jpg","jpeg","png","bmp","gif","webp") }
    .sortedBy { it.path.toLowerCase() }.forEach { items.add(it) }
   count.text="媒体文件："+items.size+" 个"
@@ -397,22 +409,40 @@ class MainActivity: Activity() {
   } else {
    setPlaybackMode(true)
    setStatus("复制完成，开始自动播放",false)
+   activeItems.addAll(items)
    index=0; play()
   }
  }
+ private fun startCategory(category:String) {
+  activeItems.clear()
+  when(category) {
+   "video" -> activeItems.addAll(items.filter { it.extension.toLowerCase() in setOf("mp4","m4v","3gp","webm","mkv","avi","mov") })
+   "image" -> activeItems.addAll(items.filter { it.extension.toLowerCase() in setOf("jpg","jpeg","png","bmp","gif","webp") })
+   else -> activeItems.addAll(items)
+  }
+  if(activeItems.isEmpty()) {
+   setPlaybackMode(false)
+   setStatus(if(category=="video") "没有找到视频文件" else if(category=="image") "没有找到图片文件" else "没有可播放文件",false)
+   return
+  }
+  index=0
+  setStatus(if(category=="video") "视频播放" else if(category=="image") "图片浏览" else "混合循环播放",false)
+  play()
+ }
+
  private fun play() {
-  if(items.isEmpty()) return
+  if(activeItems.isEmpty()) return
   setPlaybackMode(true)
   handler.removeCallbacks(next)
-  val f=items[index%items.size]; val ext=f.extension.toLowerCase()
+  val f=activeItems[index%activeItems.size]; val ext=f.extension.toLowerCase()
   if(ext in setOf("jpg","jpeg","png","bmp","gif","webp")) {
    video.stopPlayback(); video.visibility=View.GONE; image.visibility=View.VISIBLE
    image.setImageURI(Uri.fromFile(f)); handler.postDelayed(next,8000)
   } else {
    image.visibility=View.GONE; video.visibility=View.VISIBLE
-   video.setVideoPath(f.absolutePath); video.setOnPreparedListener { it.isLooping=false; it.start() }
+   video.setVideoPath(f.absolutePath); video.setOnPreparedListener { mp -> mp.setVideoScalingMode(MediaPlayer.VIDEO_SCALING_MODE_SCALE_TO_FIT_WITH_CROPPING); mp.isLooping=false; mp.start() }
   }
  }
- private fun advance() { if(items.isNotEmpty()) { index=(index+1)%items.size; play() } }
+ private fun advance() { if(activeItems.isNotEmpty()) { index=(index+1)%activeItems.size; play() } }
  override fun onDestroy() { handler.removeCallbacks(next); worker.shutdown(); super.onDestroy() }
 }
