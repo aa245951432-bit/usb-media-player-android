@@ -28,9 +28,9 @@ jobs:
       - name: Run APK on Android emulator and capture home screen
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 30
+          api-level: 28
           target: default
-          arch: x86_64
+          arch: x86
           profile: pixel_2
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
           script: |
