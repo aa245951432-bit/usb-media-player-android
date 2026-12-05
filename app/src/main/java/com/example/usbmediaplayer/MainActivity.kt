@@ -807,6 +807,8 @@ class MainActivity: Activity() {
  override fun onDestroy() {
   handler.removeCallbacks(next)
   handler.removeCallbacks(usbPoll)
+  handler.removeCallbacks(autoCopyCountdown)
+  pendingUsbRoot=null
   handler.removeCallbacks(progressUpdater)
   worker.shutdown()
   detectionWorker.shutdown()
