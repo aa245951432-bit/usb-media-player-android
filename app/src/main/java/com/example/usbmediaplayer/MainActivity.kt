@@ -249,7 +249,7 @@ class MainActivity: Activity() {
   val dashboard=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; gravity=Gravity.CENTER; weightSum=10f }
   val previewPanel=LinearLayout(this).apply {
    orientation=LinearLayout.VERTICAL; gravity=Gravity.CENTER
-   background=GradientDrawable(GradientDrawable.Orientation.TL_BR,intArrayOf(Color.rgb(112,183,239),Color.rgb(133,145,224),Color.rgb(187,159,232))).apply { cornerRadius=dp(16).toFloat(); setStroke(dp(1),Color.argb(220,255,255,255)) }
+   background=GradientDrawable(GradientDrawable.Orientation.TL_BR,intArrayOf(Color.rgb(20,75,125),Color.rgb(25,105,158),Color.rgb(37,75,125))).apply { cornerRadius=dp(16).toFloat(); setStroke(dp(1),Color.argb(220,255,255,255)) }
    setPadding(dp(10),dp(10),dp(10),dp(10))
   }
   previewPanel.addView(TextView(this).apply { text="▶"; textSize=48f; gravity=Gravity.CENTER; setTextColor(Color.WHITE) },LinearLayout.LayoutParams(-1,0,1f))
