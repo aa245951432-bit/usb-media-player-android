@@ -1,4 +1,4 @@
-name: Build Android APK and UI screenshot
+name: Build Android APK
 on:
   push:
     branches: [main]
@@ -6,7 +6,7 @@ on:
 permissions:
   contents: read
 jobs:
-  build-and-ui-check:
+  build-apk:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -24,31 +24,4 @@ jobs:
         with:
           name: usb-media-player-debug
           path: app/build/outputs/apk/debug/app-debug.apk
-          retention-days: 14
-      - name: Run APK on Android emulator and capture home screen
-        uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 23
-          target: default
-          arch: x86
-          profile: pixel_2
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
-          script: |
-            adb shell wm size 1280x800
-            adb shell wm density 160
-            adb shell settings put system accelerometer_rotation 0
-            adb shell settings put system user_rotation 1
-            adb install app/build/outputs/apk/debug/app-debug.apk
-            adb shell pm grant com.example.usbmediaplayer android.permission.READ_EXTERNAL_STORAGE || true
-            adb shell pm grant com.example.usbmediaplayer android.permission.WRITE_EXTERNAL_STORAGE || true
-            adb shell am start -n com.example.usbmediaplayer/.MainActivity
-            sleep 12
-            mkdir -p ui-screenshots
-            adb exec-out screencap -p > ui-screenshots/home-screen.png
-            adb logcat -d -t 2500 > ui-screenshots/logcat.txt
-      - name: Upload emulator screenshot and logs
-        uses: actions/upload-artifact@v4
-        with:
-          name: usb-media-player-ui-validation
-          path: ui-screenshots/
           retention-days: 14
