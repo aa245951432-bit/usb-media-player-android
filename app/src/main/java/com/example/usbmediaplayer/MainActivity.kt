@@ -215,15 +215,32 @@ class MainActivity: Activity() {
     else candidates[f.absolutePath]=f
    }
   }
+  // Some Rockchip ROMs mount removable media at legacy paths listed in /proc/mounts.
+  try {
+   File("/proc/mounts").forEachLine { line ->
+    val parts=line.split(" ")
+    if(parts.size>2) {
+     val mount=parts[1].replace("\\040"," ")
+     val fs=parts[2].lowercase()
+     if((mount.startsWith("/storage/") || mount.startsWith("/mnt/media_rw/") ||
+         mount.startsWith("/mnt/usb") || mount.startsWith("/mnt/udisk")) &&
+         fs in setOf("vfat","exfat","ntfs","fuse","fuseblk")) {
+      val f=File(mount)
+      if(f.isDirectory) candidates[f.absolutePath]=f
+     }
+    }
+   }
+  } catch (_:Exception) {}
 
   for(root in candidates.values) {
    try {
     val path=root.canonicalPath
     if(path=="/storage/emulated" || path=="/storage/self" || path=="/mnt/media_rw") continue
     if(!root.exists() || !root.isDirectory || !root.canRead()) continue
-    if(android.os.Build.VERSION.SDK_INT>=21 && !Environment.isExternalStorageRemovable(root)) continue
-    if(Environment.getExternalStorageState(root)!=Environment.MEDIA_MOUNTED) continue
-    // The app-specific path returned by getExternalFilesDirs must resolve to a volume root.
+    val mountedBySystem=try { Environment.getExternalStorageState(root)==Environment.MEDIA_MOUNTED } catch (_:Exception) { false }
+    val legacyMount=path.startsWith("/mnt/media_rw/") || path.startsWith("/mnt/usb") || path.startsWith("/mnt/udisk")
+    val removable=try { android.os.Build.VERSION.SDK_INT<21 || Environment.isExternalStorageRemovable(root) } catch (_:Exception) { false }
+    if(!legacyMount && (!mountedBySystem || !removable)) continue
     return root
    } catch (_:Exception) {}
   }
