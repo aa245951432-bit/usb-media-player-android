@@ -123,7 +123,13 @@ class MainActivity: Activity() {
        catch(e:Exception) { android.util.Log.e("UsbPlayer","USB mount detection failed",e); setStatus("U盘检测失败，请点击重新扫描",false) }
       },1200)
      }
-     Intent.ACTION_MEDIA_EJECT, Intent.ACTION_MEDIA_UNMOUNTED -> {\n      handler.removeCallbacks(autoCopyCountdown)\n      pendingUsbRoot=null\n      lastUsbPath=null\n      getSharedPreferences("usb",0).edit().remove("lastCopiedUsbPath").apply()\n      showUsbRemovedMessage()\n     }
+     Intent.ACTION_MEDIA_EJECT, Intent.ACTION_MEDIA_UNMOUNTED -> {
+      handler.removeCallbacks(autoCopyCountdown)
+      pendingUsbRoot=null
+      lastUsbPath=null
+      getSharedPreferences("usb",0).edit().remove("lastCopiedUsbPath").apply()
+      showUsbRemovedMessage()
+     }
     }
    } catch(e:Exception) {
     android.util.Log.e("UsbPlayer","USB broadcast handling failed",e)
