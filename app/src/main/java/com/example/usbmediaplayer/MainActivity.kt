@@ -179,7 +179,7 @@ class MainActivity: Activity() {
    background=rounded(blue,12); setPadding(dp(16),dp(10),dp(16),dp(10))
   }
   headerPanel.addView(label("U盘多媒体播放器",24f,Color.WHITE,true))
-  headerPanel.addView(label("本地播放  ·  U盘自动更新  ·  离线运行",13f,Color.rgb(205,226,244)))
+  headerPanel.addView(label("本地播放  ·  U盘自动更新",13f,Color.rgb(205,226,244)))
   headerPanel.addView(label("MEDIA CENTER     V1.1.0",10f,Color.rgb(130,183,224),true))
   rootPanel.addView(headerPanel,LinearLayout.LayoutParams(-1,dp(68)))
 
