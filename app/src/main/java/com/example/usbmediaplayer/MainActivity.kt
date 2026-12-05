@@ -280,7 +280,7 @@ class MainActivity: Activity() {
     val encoded=assets.open("home_background.b64").bufferedReader().use { it.readText() }
     val bytes=android.util.Base64.decode(encoded,android.util.Base64.DEFAULT)
     val bitmap=BitmapFactory.decodeByteArray(bytes,0,bytes.size)
-    android.graphics.drawable.BitmapDrawable(resources,bitmap).apply { alpha=255 }
+    android.graphics.drawable.BitmapDrawable(resources,bitmap).apply { gravity=Gravity.FILL; setFilterBitmap(true); alpha=255 }
    } catch(e:Exception) {
     android.util.Log.e("UsbPlayer","Home background image could not be loaded",e)
     GradientDrawable(GradientDrawable.Orientation.TL_BR,intArrayOf(Color.rgb(203,220,255),Color.rgb(229,225,255),Color.rgb(181,203,255)))
@@ -318,7 +318,7 @@ class MainActivity: Activity() {
 
   stagePanel=FrameLayout(this).apply {
    background=GradientDrawable().apply {
-    setColor(Color.argb(218,0,8,28))
+    setColor(Color.argb(96,5,24,58))
     cornerRadius=dp(22).toFloat()
     setStroke(dp(2),Color.argb(235,255,255,255))
    }
@@ -383,10 +383,10 @@ class MainActivity: Activity() {
   buttons.addView(actionTile("重新扫描U盘","⟳",false) {
    val mounted=findMountedUsbRoot()
    if(mounted!=null) scheduleUsbCopy(mounted) else savedUri()?.let { scheduleUsbCopy(it) } ?: setStatus("请重新插入U盘",false)
-  },LinearLayout.LayoutParams(0,dp(62),1f).apply { marginStart=dp(170); marginEnd=dp(8) })
+  },LinearLayout.LayoutParams(0,dp(62),1f).apply { marginStart=dp(140); marginEnd=dp(8) })
   buttons.addView(actionTile("退出程序","⏻",false) {
    AlertDialog.Builder(this).setTitle("退出播放器").setMessage("确定要退出U盘多媒体播放器吗？").setNegativeButton("取消",null).setPositiveButton("退出") { _,_ -> handler.removeCallbacks(usbPoll); handler.removeCallbacks(next); try { video.stopPlayback() } catch (_:Exception) {}; finishAffinity() }.show()
-  },LinearLayout.LayoutParams(0,dp(62),1f).apply { marginStart=dp(8); marginEnd=dp(170) })
+  },LinearLayout.LayoutParams(0,dp(62),1f).apply { marginStart=dp(8); marginEnd=dp(140) })
   rootPanel.addView(buttons,LinearLayout.LayoutParams(-1,dp(66)))
   setContentView(rootPanel)
   handler.removeCallbacks(progressUpdater)
