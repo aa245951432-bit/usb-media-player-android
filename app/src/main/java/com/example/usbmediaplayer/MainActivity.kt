@@ -108,7 +108,7 @@ class MainActivity: Activity() {
    }
   }
  }
- private val usbPoll=object:Runnable { override fun run() { if(pendingUsbRoot==null && !copying) detectUsbByMountedPathAsync(); handler.postDelayed(this,30000) } }
+ private val usbPoll=object:Runnable { override fun run() { if(pendingUsbRoot==null && pendingUsbUri==null && !copying) detectUsbByMountedPathAsync(); handler.postDelayed(this,30000) } }
  private val next=Runnable { advance() }
  private val blue=Color.rgb(16,43,76)
  private val blueLight=Color.rgb(25,79,132)
