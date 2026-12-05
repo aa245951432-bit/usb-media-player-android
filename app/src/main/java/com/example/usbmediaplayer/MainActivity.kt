@@ -219,6 +219,19 @@ class MainActivity: Activity() {
   buttons.addView(makeF135Button("重新扫描U盘","usb",orange) {
    val mounted=findMountedUsbRoot()
    if(mounted!=null) copyUsbPath(mounted) else savedUri()?.let { copyUsb(it) } ?: setStatus("请重新插入U盘",false)
+  },LinearLayout.LayoutParams(dp(170),dp(76)).apply { marginEnd=dp(12) })
+  buttons.addView(makeF135Button("退出程序","exit",Color.rgb(170,55,55)) {
+   AlertDialog.Builder(this)
+    .setTitle("退出播放器")
+    .setMessage("确定要退出U盘多媒体播放器吗？")
+    .setNegativeButton("取消",null)
+    .setPositiveButton("退出") { _,_ ->
+     handler.removeCallbacks(usbPoll)
+     handler.removeCallbacks(next)
+     try { video.stopPlayback() } catch (_:Exception) {}
+     finishAffinity()
+    }
+    .show()
   },LinearLayout.LayoutParams(dp(170),dp(76)))
   categoryButtons=LinearLayout(this).apply {
    orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER
