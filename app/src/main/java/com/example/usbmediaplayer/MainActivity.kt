@@ -439,6 +439,7 @@ class MainActivity: Activity() {
 
  private fun setPlaybackMode(playing:Boolean) {
   if(playing) {
+   hiddenMenuHotspot.visibility=View.VISIBLE
    idlePanel.visibility=View.GONE
    headerPanel.visibility=View.GONE
    statusPanel.visibility=View.GONE
@@ -451,6 +452,7 @@ class MainActivity: Activity() {
    lp.weight=1f
    stagePanel.layoutParams=lp
   } else {
+   hiddenMenuHotspot.visibility=View.GONE
    idlePanel.visibility=View.VISIBLE
    headerPanel.visibility=View.VISIBLE
    statusPanel.visibility=View.VISIBLE
@@ -459,6 +461,16 @@ class MainActivity: Activity() {
    rootPanel.setPadding(dp(12),dp(10),dp(12),dp(10))
    stagePanel.background=rounded(Color.rgb(0,0,0),12)
   }
+ }
+
+ private fun returnToMainMenu() {
+  handler.removeCallbacks(next)
+  try { video.stopPlayback() } catch (_:Exception) {}
+  video.visibility=View.GONE
+  image.visibility=View.GONE
+  image.setImageDrawable(null)
+  setPlaybackMode(false)
+  setStatus("已返回主菜单",false)
  }
 
  private fun scanAndPlay() {
