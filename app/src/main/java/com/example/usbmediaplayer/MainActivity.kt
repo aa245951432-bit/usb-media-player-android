@@ -105,8 +105,8 @@ class MainActivity: Activity() {
  private fun makeF135Button(title:String,iconName:String?,color:Int,action:()->Unit):LinearLayout {
   val tile=LinearLayout(this).apply {
    orientation=LinearLayout.VERTICAL; gravity=Gravity.CENTER
-   background=rounded(color,10); isClickable=true; isFocusable=true
-   setPadding(dp(4),dp(5),dp(4),dp(5))
+   background=rounded(color,12); isClickable=true; isFocusable=true
+   setPadding(dp(6),dp(8),dp(6),dp(8))
   }
   val icon=ImageView(this).apply {
    scaleType=ImageView.ScaleType.FIT_CENTER
@@ -121,8 +121,8 @@ class MainActivity: Activity() {
   }
   if(iconName==null) {
    tile.addView(TextView(this).apply { text="⚙"; textSize=30f; gravity=Gravity.CENTER; setTextColor(Color.WHITE) },LinearLayout.LayoutParams(dp(42),dp(42)))
-  } else tile.addView(icon,LinearLayout.LayoutParams(dp(42),dp(42)))
-  tile.addView(TextView(this).apply { text=title; textSize=13f; setTextColor(Color.WHITE); gravity=Gravity.CENTER; setTypeface(Typeface.DEFAULT,Typeface.BOLD) })
+  } else tile.addView(icon,LinearLayout.LayoutParams(dp(64),dp(64)))
+  tile.addView(TextView(this).apply { text=title; textSize=15f; setTextColor(Color.WHITE); gravity=Gravity.CENTER; setTypeface(Typeface.DEFAULT,Typeface.BOLD) })
   tile.setOnClickListener { action() }
   return tile
  }
@@ -173,18 +173,22 @@ class MainActivity: Activity() {
   rootPanel.addView(stagePanel,LinearLayout.LayoutParams(-1,0,1f))
 
   buttons=LinearLayout(this).apply {
-   orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER; setPadding(0,dp(9),0,0)
+   orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER
+   setPadding(0,dp(10),0,dp(8))
   }
-  buttons.addView(makeF135Button("选择/更换U盘","usb",blueLight) { chooseUsb() },LinearLayout.LayoutParams(0,dp(62),1f).apply { marginEnd=dp(5) })
-  buttons.addView(makeF135Button("重新复制",null,orange) { savedUri()?.let { copyUsb(it) } ?: chooseUsb() },LinearLayout.LayoutParams(0,dp(62),1f).apply { marginStart=dp(5) })
+  buttons.addView(makeF135Button("重新扫描U盘","usb",orange) {
+   val mounted=findMountedUsbRoot()
+   if(mounted!=null) copyUsbPath(mounted) else savedUri()?.let { copyUsb(it) } ?: setStatus("请重新插入U盘",false)
+  },LinearLayout.LayoutParams(dp(170),dp(76)))
   categoryButtons=LinearLayout(this).apply {
-   orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER; setPadding(0,dp(7),0,0)
+   orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER
+   setPadding(dp(4),dp(12),dp(4),dp(12))
   }
-  categoryButtons.addView(makeF135Button("视频播放","video",blueLight) { startCategory("video") },LinearLayout.LayoutParams(0,dp(68),1f).apply { marginEnd=dp(4) })
-  categoryButtons.addView(makeF135Button("图片浏览","photo",blueLight) { startCategory("image") },LinearLayout.LayoutParams(0,dp(68),1f).apply { marginStart=dp(4); marginEnd=dp(4) })
-  categoryButtons.addView(makeF135Button("播放设置",null,orange) { showPlaybackSettings() },LinearLayout.LayoutParams(0,dp(68),1f).apply { marginStart=dp(4) })
-  rootPanel.addView(categoryButtons,LinearLayout.LayoutParams(-1,dp(55)))
-  rootPanel.addView(buttons,LinearLayout.LayoutParams(-1,dp(57)))
+  categoryButtons.addView(makeF135Button("视频播放","video",blueLight) { startCategory("video") },LinearLayout.LayoutParams(0,dp(112),1f).apply { marginEnd=dp(4) })
+  categoryButtons.addView(makeF135Button("图片浏览","photo",blueLight) { startCategory("image") },LinearLayout.LayoutParams(0,dp(112),1f).apply { marginStart=dp(4); marginEnd=dp(4) })
+  categoryButtons.addView(makeF135Button("播放设置",null,orange) { showPlaybackSettings() },LinearLayout.LayoutParams(0,dp(112),1f).apply { marginStart=dp(4) })
+  rootPanel.addView(categoryButtons,LinearLayout.LayoutParams(-1,dp(132)))
+  rootPanel.addView(buttons,LinearLayout.LayoutParams(-1,dp(82)))
   footerHint=label("支持视频与图片混合循环播放",12f,Color.rgb(155,177,197)).apply { gravity=Gravity.CENTER }
   rootPanel.addView(footerHint,LinearLayout.LayoutParams(-1,dp(22)))
   setContentView(rootPanel)
@@ -340,14 +344,20 @@ class MainActivity: Activity() {
   if(file.exists() && !file.delete()) error("无法清理旧文件："+file.name)
  }
  private fun copyFileTree(source:File,target:File,usbRoot:File):Int {
+  if(!source.isDirectory) error("U盘根目录不可读取")
+  if(!target.exists() && !target.mkdirs()) error("无法创建媒体目录")
+  val mediaExt=setOf("mp4","m4v","3gp","webm","mkv","avi","mov","jpg","jpeg","png","bmp","gif","webp")
+  val children=source.listFiles() ?: error("无法列出U盘根目录，请检查访问权限")
   var count=0
-  val canonical=try { source.canonicalFile } catch (_:Exception) { return 0 }
-  if(canonical.parentFile?.canonicalFile != usbRoot.canonicalFile || !source.isFile) return 0
-  if(source.extension.toLowerCase() !in setOf("mp4","m4v","3gp","webm","mkv","avi","mov","jpg","jpeg","png","bmp","gif","webp")) return 0
-  val out=File(target,source.name)
-  source.inputStream().buffered().use { input -> FileOutputStream(out).buffered().use { output -> input.copyTo(output) } }
-  target.setLastModified(source.lastModified())
-  count++
+  for(file in children) {
+   if(!file.isFile || file.extension.toLowerCase() !in mediaExt) continue
+   val canonical=try { file.canonicalFile } catch (_:Exception) { continue }
+   if(canonical.parentFile?.canonicalFile != usbRoot.canonicalFile) continue
+   val out=File(target,file.name)
+   file.inputStream().buffered().use { input -> FileOutputStream(out).buffered().use { output -> input.copyTo(output) } }
+   if(file.lastModified()>0) out.setLastModified(file.lastModified())
+   count++
+  }
   return count
  }
 
@@ -396,7 +406,7 @@ class MainActivity: Activity() {
   var n=0
   val mediaExt=setOf("mp4","m4v","3gp","webm","mkv","avi","mov","jpg","jpeg","png","bmp","gif","webp")
   for(f in src.listFiles()) {
-   if(!f.isFile) continue
+   if(f.isDirectory || !f.isFile) continue
    val name=(f.name ?: "未命名文件").replace("/","_").replace("\\","_")
    if(name.substringAfterLast('.', "").toLowerCase() !in mediaExt) continue
    val out=File(dst,name)
