@@ -192,7 +192,7 @@ class MainActivity: Activity() {
   statusPanel.addView(statusDot)
   info=label("请插入U盘",15f,Color.WHITE,true)
   statusPanel.addView(info,LinearLayout.LayoutParams(0,-2,1f))
-  count=label("视频 0 个  图片 0 张\n复制文件总数 0 个",12f,Color.rgb(205,226,244))
+  count=label("视频 0 个  图片 0 张",12f,Color.rgb(205,226,244))
   statusPanel.addView(count)
   rootPanel.addView(statusPanel,LinearLayout.LayoutParams(-1,dp(54)))
 
