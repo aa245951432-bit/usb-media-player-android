@@ -296,8 +296,8 @@ class MainActivity: Activity() {
   buttons.visibility=View.VISIBLE
   worker.execute {
    try {
-    val dest=File(filesDir,"USB内容").apply { mkdirs() }
-    val copied=copyFileTree(root,dest,root.canonicalFile)
+    val dest=File(filesDir,"USB内容")
+    val copied=replaceWithFreshCopy(dest) { staging -> copyFileTree(root,staging,root.canonicalFile) }
     runOnUiThread {
      copying=false
      count.text="本次更新："+copied+" 个文件"
@@ -314,6 +314,31 @@ class MainActivity: Activity() {
   }
  }
 
+ private fun replaceWithFreshCopy(dest:File, copier:(File)->Int):Int {
+  val staging=File(filesDir,"USB内容_新副本")
+  val backup=File(filesDir,"USB内容_旧副本")
+  deleteRecursively(staging)
+  deleteRecursively(backup)
+  if(!staging.mkdirs() && !staging.isDirectory) error("无法创建临时复制目录")
+  try {
+   val copied=copier(staging)
+   if(dest.exists() && !dest.renameTo(backup)) error("无法备份设备旧资料")
+   if(!staging.renameTo(dest)) {
+    if(backup.exists()) backup.renameTo(dest)
+    error("无法切换到本次U盘资料")
+   }
+   deleteRecursively(backup)
+   return copied
+  } catch(e:Exception) {
+   deleteRecursively(staging)
+   if(!dest.exists() && backup.exists()) backup.renameTo(dest)
+   throw e
+  }
+ }
+ private fun deleteRecursively(file:File) {
+  if(file.isDirectory) file.listFiles()?.forEach { deleteRecursively(it) }
+  if(file.exists() && !file.delete()) error("无法清理旧文件："+file.name)
+ }
  private fun copyFileTree(source:File,target:File,usbRoot:File):Int {
   var count=0
   val canonical=try { source.canonicalFile } catch (_:Exception) { return 0 }
@@ -330,13 +355,9 @@ class MainActivity: Activity() {
    val changed=!target.exists() || target.length()!=source.length() ||
        (source.lastModified()>0 && target.lastModified()!=source.lastModified())
    if(changed) {
-    try {
-     source.inputStream().buffered().use { input ->
-      FileOutputStream(target).buffered().use { output -> input.copyTo(output) }
-     }
-     target.setLastModified(source.lastModified())
-     count++
-    } catch (_:Exception) {}
+    source.inputStream().buffered().use { input -> FileOutputStream(target).buffered().use { output -> input.copyTo(output) } }
+    target.setLastModified(source.lastModified())
+    count++
    }
   }
   return count
@@ -369,8 +390,8 @@ class MainActivity: Activity() {
    try {
     val root=DocumentFile.fromTreeUri(this,uri) ?: error("U盘不可访问，请重新授权")
     if(!root.canRead()) error("没有U盘读取权限，请重新授权")
-    val dest=File(filesDir,"USB内容").apply { mkdirs() }
-    val n=copyTree(root,dest)
+    val dest=File(filesDir,"USB内容")
+    val n=replaceWithFreshCopy(dest) { staging -> copyTree(root,staging) }
     runOnUiThread {
      setStatus("复制完成，已更新 $n 个文件",false)
      count.text="正在整理媒体文件"
@@ -388,12 +409,14 @@ class MainActivity: Activity() {
   for(f in src.listFiles()) {
    val name=(f.name ?: "未命名文件").replace("/","_").replace("\\","_")
    val out=File(dst,name)
-   if(f.isDirectory) { out.mkdirs(); n+=copyTree(f,out) }
-   else if(f.isFile && (!out.exists() || out.length()!=f.length() || (f.lastModified()>0 && out.lastModified()<f.lastModified()))) {
-    try {
-     contentResolver.openInputStream(f.uri)?.use { input-> FileOutputStream(out).use { input.copyTo(it) } }
-     if(out.exists()) { if(f.lastModified()>0) out.setLastModified(f.lastModified()); n++ }
-    } catch (_:Exception) {}
+   if(f.isDirectory) {
+    if(!out.mkdirs() && !out.isDirectory) error("无法创建目录："+name)
+    n+=copyTree(f,out)
+   } else if(f.isFile) {
+    val input=contentResolver.openInputStream(f.uri) ?: error("无法读取文件："+name)
+    input.use { stream -> FileOutputStream(out).use { stream.copyTo(it) } }
+    if(f.lastModified()>0) out.setLastModified(f.lastModified())
+    n++
    }
   }
   return n
