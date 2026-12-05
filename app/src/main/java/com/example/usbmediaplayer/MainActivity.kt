@@ -83,9 +83,9 @@ class MainActivity: Activity() {
  private var lastUsbPath:String?=null
  private val usbPoll=object:Runnable { override fun run() { detectUsbByMountedPathAsync(); handler.postDelayed(this,5000) } }
  private val next=Runnable { advance() }
- private val blue=Color.rgb(19,65,105)
- private val blueLight=Color.rgb(35,105,158)
- private val orange=Color.rgb(239,145,48)
+ private val blue=Color.rgb(16,43,76)
+ private val blueLight=Color.rgb(25,79,132)
+ private val orange=Color.rgb(54,151,226)
  private val mediaReceiver=object: BroadcastReceiver() {
   override fun onReceive(context:Context?, intent:Intent?) {
    try {
@@ -165,7 +165,7 @@ class MainActivity: Activity() {
  private fun buildChineseUi() {
   rootPanel=LinearLayout(this).apply {
    orientation=LinearLayout.VERTICAL
-   setBackgroundColor(Color.rgb(8,20,33))
+   setBackgroundColor(Color.rgb(5,15,29))
    setPadding(dp(12),dp(10),dp(12),dp(10))
   }
   headerPanel=LinearLayout(this).apply {
@@ -173,12 +173,14 @@ class MainActivity: Activity() {
    background=rounded(blue,12); setPadding(dp(16),dp(10),dp(16),dp(10))
   }
   headerPanel.addView(label("U盘多媒体播放器",24f,Color.WHITE,true))
-  headerPanel.addView(label("本地播放 · 自动拷贝 · 离线运行",13f,Color.rgb(205,226,244)))
+  headerPanel.addView(label("本地播放  ·  U盘自动更新  ·  离线运行",13f,Color.rgb(205,226,244)))
+  headerPanel.addView(label("MEDIA CENTER     V1.1.0",10f,Color.rgb(130,183,224),true))
   rootPanel.addView(headerPanel,LinearLayout.LayoutParams(-1,dp(68)))
 
   statusPanel=LinearLayout(this).apply {
    orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER_VERTICAL
-   setPadding(dp(8),dp(7),dp(8),dp(7))
+   background=rounded(Color.rgb(14,35,59),10)
+   setPadding(dp(12),dp(7),dp(12),dp(7))
   }
   statusDot=label("●",17f,orange,true)
   statusPanel.addView(statusDot)
@@ -189,7 +191,7 @@ class MainActivity: Activity() {
   rootPanel.addView(statusPanel,LinearLayout.LayoutParams(-1,dp(54)))
 
   stagePanel=FrameLayout(this).apply {
-   background=rounded(Color.rgb(0,0,0),12)
+   background=rounded(Color.rgb(2,8,17),12)
   }
   image=ImageView(this).apply { scaleType=ImageView.ScaleType.CENTER_CROP; visibility=View.GONE }
   video=CropVideoView(this).apply {
