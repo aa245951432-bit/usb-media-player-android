@@ -27,6 +27,7 @@ import androidx.documentfile.provider.DocumentFile
 import java.io.File
 import java.io.FileOutputStream
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
 
 private class CropVideoView(context:Context):VideoView(context) {
  private var sourceWidth=0
@@ -52,6 +53,8 @@ private class CropVideoView(context:Context):VideoView(context) {
 class MainActivity: Activity() {
  private val picker=42
  private val worker=Executors.newSingleThreadExecutor()
+ private val detectionWorker=Executors.newSingleThreadExecutor()
+ private val detectionBusy=AtomicBoolean(false)
  private val handler=Handler()
  private lateinit var image:ImageView
  private lateinit var video:VideoView
@@ -75,7 +78,7 @@ class MainActivity: Activity() {
  private var receiverRegistered=false
  private var copying=false
  private var lastUsbPath:String?=null
- private val usbPoll=object:Runnable { override fun run() { detectUsbByMountedPath(); handler.postDelayed(this,2000) } }
+ private val usbPoll=object:Runnable { override fun run() { detectUsbByMountedPathAsync(); handler.postDelayed(this,5000) } }
  private val next=Runnable { advance() }
  private val blue=Color.rgb(19,65,105)
  private val blueLight=Color.rgb(35,105,158)
@@ -103,6 +106,7 @@ class MainActivity: Activity() {
   super.onCreate(savedInstanceState)
   window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
   window.decorView.systemUiVisibility=(View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY)
+  lastUsbPath=getSharedPreferences("usb",0).getString("lastCopiedUsbPath",null)
   buildChineseUi()
   if(android.os.Build.VERSION.SDK_INT>=23) {
    val missing=mutableListOf<String>()
@@ -262,20 +266,27 @@ class MainActivity: Activity() {
   if(receiverRegistered) { try { unregisterReceiver(mediaReceiver) } catch (_:Exception) {}; receiverRegistered=false }
   super.onStop()
  }
- private fun detectUsbByMountedPath() {
-  if(copying) return
-  val root=findMountedUsbRoot()
-  if(root==null) {
-   if(lastUsbPath!=null) {
-    lastUsbPath=null
-    showUsbRemovedMessage()
+ private fun detectUsbByMountedPathAsync() {
+  if(copying || !detectionBusy.compareAndSet(false,true)) return
+  detectionWorker.execute {
+   val root=findMountedUsbRoot()
+   val path=if(root==null) null else try { root.canonicalPath } catch (_:Exception) { root.absolutePath }
+   runOnUiThread {
+    detectionBusy.set(false)
+    if(isFinishing || isDestroyed || copying) return@runOnUiThread
+    if(root==null || path==null) {
+     if(lastUsbPath!=null) {
+      lastUsbPath=null
+      getSharedPreferences("usb",0).edit().remove("lastCopiedUsbPath").apply()
+      showUsbRemovedMessage()
+     }
+     return@runOnUiThread
+    }
+    if(path!=lastUsbPath) {
+     lastUsbPath=path
+     copyUsbPath(root)
+    }
    }
-   return
-  }
-  val path=try { root.canonicalPath } catch (_:Exception) { root.absolutePath }
-  if(path!=lastUsbPath) {
-   lastUsbPath=path
-   copyUsbPath(root)
   }
  }
 
@@ -349,6 +360,8 @@ class MainActivity: Activity() {
     val copied=replaceWithFreshCopy(dest) { staging -> copyFileTree(root,staging,root.canonicalFile) }
     runOnUiThread {
      copying=false
+     getSharedPreferences("usb",0).edit().putString("lastCopiedUsbPath",root.canonicalPath).apply()
+     lastUsbPath=root.canonicalPath
      count.text="本次更新："+copied+" 个文件"
      setStatus("U盘复制完成，正在整理媒体文件",false)
      scanAndPlay()
@@ -560,5 +573,11 @@ class MainActivity: Activity() {
   }
  }
  private fun advance() { if(activeItems.isNotEmpty()) { index=(index+1)%activeItems.size; play() } }
- override fun onDestroy() { handler.removeCallbacks(next); worker.shutdown(); super.onDestroy() }
+ override fun onDestroy() {
+  handler.removeCallbacks(next)
+  handler.removeCallbacks(usbPoll)
+  worker.shutdown()
+  detectionWorker.shutdown()
+  super.onDestroy()
+ }
 }
