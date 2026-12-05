@@ -449,6 +449,7 @@ class MainActivity: Activity() {
   try {
    if(video.visibility==View.VISIBLE) {
     if(video.isPlaying) video.pause() else video.start()
+    if(::videoControlPlay.isInitialized) videoControlPlay.text=if(video.isPlaying) "暂停" else "播放"
    } else if(image.visibility==View.VISIBLE) {
     if(imagePaused) { imagePaused=false; handler.postDelayed(next,8000) } else { handler.removeCallbacks(next); imagePaused=true }
    } else if(items.isNotEmpty()) {
@@ -463,7 +464,7 @@ class MainActivity: Activity() {
      val duration=video.duration
      val position=video.currentPosition
      if(duration>0) {
-      if(!draggingProgress) playbackProgress.progress=(position*1000/duration).coerceIn(0,1000)
+      if(!draggingProgress) { playbackProgress.progress=(position*1000/duration).coerceIn(0,1000); if(::videoControlProgress.isInitialized) videoControlProgress.progress=playbackProgress.progress }
       progressLabel.text="播放进度  "+formatTime(position)+" / "+formatTime(duration)
      }
     } catch (_:Exception) {}
@@ -779,6 +780,7 @@ class MainActivity: Activity() {
   if(playing) {
    hiddenMenuHotspot.visibility=View.VISIBLE
    videoControls.visibility=View.GONE
+   videoControlPlay.text="暂停"
    idlePanel.visibility=View.GONE
    headerPanel.visibility=View.GONE
    statusPanel.visibility=View.GONE
