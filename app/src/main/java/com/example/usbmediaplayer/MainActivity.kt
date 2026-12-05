@@ -276,7 +276,15 @@ class MainActivity: Activity() {
   }
   rootPanel=LinearLayout(this).apply {
    orientation=LinearLayout.VERTICAL
-   background=GradientDrawable(GradientDrawable.Orientation.TL_BR,intArrayOf(Color.rgb(203,220,255),Color.rgb(229,225,255),Color.rgb(181,203,255)))
+   background=try {
+    val encoded=assets.open("home_background.b64").bufferedReader().use { it.readText() }
+    val bytes=android.util.Base64.decode(encoded,android.util.Base64.DEFAULT)
+    val bitmap=BitmapFactory.decodeByteArray(bytes,0,bytes.size)
+    android.graphics.drawable.BitmapDrawable(resources,bitmap).apply { alpha=238 }
+   } catch(e:Exception) {
+    android.util.Log.e("UsbPlayer","Home background image could not be loaded",e)
+    GradientDrawable(GradientDrawable.Orientation.TL_BR,intArrayOf(Color.rgb(203,220,255),Color.rgb(229,225,255),Color.rgb(181,203,255)))
+   }
    setPadding(dp(14),dp(8),dp(14),dp(8))
   }
   headerPanel=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER_VERTICAL; setPadding(dp(10),dp(2),dp(10),dp(2)) }
