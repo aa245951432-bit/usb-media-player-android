@@ -185,7 +185,7 @@ class MainActivity: Activity() {
 
   statusPanel=LinearLayout(this).apply {
    orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER_VERTICAL
-   background=GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,intArrayOf(Color.rgb(255,255,255),Color.rgb(239,246,255))).apply { cornerRadius=dp(14).toFloat(); setStroke(dp(1),Color.rgb(190,211,242)); setShadowLayer(dp(5).toFloat(),0f,dp(2).toFloat(),Color.argb(35,45,75,120)) }
+   background=GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,intArrayOf(Color.rgb(255,255,255),Color.rgb(239,246,255))).apply { cornerRadius=dp(14).toFloat(); setStroke(dp(1),Color.rgb(190,211,242)) }
    setPadding(dp(12),dp(7),dp(12),dp(7))
   }
   statusDot=label("●",17f,Color.rgb(34,143,220),true)
