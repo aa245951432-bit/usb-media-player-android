@@ -576,7 +576,9 @@ class MainActivity: Activity() {
   items.clear(); activeItems.clear(); val base=File(filesDir,"USB内容")
   base.listFiles()?.filter { it.isFile && it.extension.toLowerCase() in setOf("mp4","m4v","3gp","webm","mkv","avi","mov","jpg","jpeg","png","bmp","gif","webp") }
    ?.sortedBy { it.path.toLowerCase() }?.forEach { items.add(it) }
-  val videoCount=items.count { it.extension.toLowerCase() in setOf("mp4","m4v","3gp","webm","mkv","avi","mov") }\n  val imageCount=items.size-videoCount\n  count.text="视频 "+videoCount+" 个  图片 "+imageCount+" 张\n媒体文件总数 "+items.size+" 个"
+  val videoCount=items.count { it.extension.toLowerCase() in setOf("mp4","m4v","3gp","webm","mkv","avi","mov") }
+  val imageCount=items.size-videoCount
+  count.text="视频 "+videoCount+" 个  图片 "+imageCount+" 张\n媒体文件总数 "+items.size+" 个"
   if(items.isEmpty()) {
    setPlaybackMode(false)
    setStatus("文件已复制，但没有找到可播放的图片或视频",false)
