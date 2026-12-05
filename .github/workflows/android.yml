@@ -15,8 +15,10 @@ jobs:
           distribution: temurin
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v3
-      - name: Build APK
-        run: gradle assembleDebug
+      - name: Generate compatible Gradle wrapper
+        run: gradle wrapper --gradle-version 8.2.1 --distribution-type bin
+      - name: Build APK with Gradle 8.2.1
+        run: ./gradlew --no-daemon assembleDebug
       - uses: actions/upload-artifact@v4
         with:
           name: usb-media-player-debug
