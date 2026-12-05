@@ -219,7 +219,7 @@ class MainActivity: Activity() {
   previewPanel.addView(TextView(this).apply { text="▶"; textSize=48f; gravity=Gravity.CENTER; setTextColor(Color.WHITE) },LinearLayout.LayoutParams(-1,0,1f))
   previewPanel.addView(label("多媒体展示播放系统",20f,Color.WHITE,true).apply { gravity=Gravity.CENTER })
   previewPanel.addView(label("插入U盘后自动更新媒体内容",12f,Color.rgb(220,238,255)).apply { gravity=Gravity.CENTER })
-  dashboard.addView(previewPanel,LinearLayout.LayoutParams(-1,0,6.2f).apply { marginBottom=dp(6) })
+  dashboard.addView(previewPanel,LinearLayout.LayoutParams(-1,0,5.4f).apply { marginBottom=dp(6) })
   val detailPanel=LinearLayout(this).apply {
    orientation=LinearLayout.VERTICAL
    background=GradientDrawable(GradientDrawable.Orientation.TL_BR,intArrayOf(Color.argb(238,255,255,255),Color.argb(232,235,242,255))).apply { cornerRadius=dp(16).toFloat(); setStroke(dp(1),Color.rgb(196,211,240)) }
@@ -255,7 +255,7 @@ class MainActivity: Activity() {
   controlRow.addView(makeButton("暂停/继续",Color.rgb(18,145,220)) { togglePlayback() },LinearLayout.LayoutParams(0,dp(42),1f).apply { marginEnd=dp(5) })
   controlRow.addView(makeButton("下一项",Color.rgb(34,100,184)) { advance() },LinearLayout.LayoutParams(0,dp(42),1f))
   detailPanel.addView(controlRow)
-  dashboard.addView(detailPanel,LinearLayout.LayoutParams(-1,0,3.8f).apply { marginTop=dp(6) })
+  dashboard.addView(detailPanel,LinearLayout.LayoutParams(-1,0,4.6f).apply { marginTop=dp(6) })
   idlePanel.addView(dashboard,LinearLayout.LayoutParams(-1,-1))
   stagePanel.addView(video,FrameLayout.LayoutParams(-1,-1,Gravity.CENTER).apply { gravity=Gravity.CENTER })
   stagePanel.addView(image,FrameLayout.LayoutParams(-1,-1))
