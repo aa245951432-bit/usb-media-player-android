@@ -87,14 +87,8 @@ class MainActivity: Activity() {
   override fun onReceive(context:Context?, intent:Intent?) {
    when(intent?.action) {
     Intent.ACTION_MEDIA_MOUNTED -> {
-     setStatus("检测到U盘，正在准备读取…", true)
-     handler.postDelayed({
-      val saved=savedUri()
-      if(saved==null) {
-       setStatus("检测到U盘，请选择U盘根目录并授权", true)
-       chooseUsb()
-      } else copyUsb(saved)
-     },1200)
+     setStatus("检测到U盘，正在检查…", true)
+     handler.postDelayed({ detectUsbByMountedPathAsync() }, 1200)
     }
     Intent.ACTION_MEDIA_EJECT, Intent.ACTION_MEDIA_UNMOUNTED ->
      showUsbRemovedMessage()
