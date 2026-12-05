@@ -85,13 +85,20 @@ class MainActivity: Activity() {
  private val orange=Color.rgb(239,145,48)
  private val mediaReceiver=object: BroadcastReceiver() {
   override fun onReceive(context:Context?, intent:Intent?) {
-   when(intent?.action) {
-    Intent.ACTION_MEDIA_MOUNTED -> {
-     setStatus("检测到U盘，正在检查…", true)
-     handler.postDelayed({ detectUsbByMountedPathAsync() }, 1200)
+   try {
+    when(intent?.action) {
+     Intent.ACTION_MEDIA_MOUNTED -> {
+      setStatus("检测到U盘，正在检查…", true)
+      handler.postDelayed({
+       try { detectUsbByMountedPathAsync() }
+       catch(e:Exception) { android.util.Log.e("UsbPlayer","USB mount detection failed",e); setStatus("U盘检测失败，请点击重新扫描",false) }
+      },1200)
+     }
+     Intent.ACTION_MEDIA_EJECT, Intent.ACTION_MEDIA_UNMOUNTED -> showUsbRemovedMessage()
     }
-    Intent.ACTION_MEDIA_EJECT, Intent.ACTION_MEDIA_UNMOUNTED ->
-     showUsbRemovedMessage()
+   } catch(e:Exception) {
+    android.util.Log.e("UsbPlayer","USB broadcast handling failed",e)
+    setStatus("U盘事件处理失败，请点击重新扫描",false)
    }
   }
  }
@@ -291,25 +298,37 @@ class MainActivity: Activity() {
  }
  private fun detectUsbByMountedPathAsync() {
   if(copying || !detectionBusy.compareAndSet(false,true)) return
-  detectionWorker.execute {
-   val root=findMountedUsbRoot()
-   val path=if(root==null) null else try { root.canonicalPath } catch (_:Exception) { root.absolutePath }
-   runOnUiThread {
-    detectionBusy.set(false)
-    if(isFinishing || isDestroyed || copying) return@runOnUiThread
-    if(root==null || path==null) {
-     if(lastUsbPath!=null) {
-      lastUsbPath=null
-      getSharedPreferences("usb",0).edit().remove("lastCopiedUsbPath").apply()
-      showUsbRemovedMessage()
+  try {
+   detectionWorker.execute {
+    try {
+     val root=findMountedUsbRoot()
+     val path=if(root==null) null else try { root.canonicalPath } catch (_:Exception) { root.absolutePath }
+     runOnUiThread {
+      detectionBusy.set(false)
+      if(isFinishing || isDestroyed || copying) return@runOnUiThread
+      if(root==null || path==null) {
+       if(lastUsbPath!=null) {
+        lastUsbPath=null
+        getSharedPreferences("usb",0).edit().remove("lastCopiedUsbPath").apply()
+        showUsbRemovedMessage()
+       }
+       return@runOnUiThread
+      }
+      if(path!=lastUsbPath) {
+       lastUsbPath=path
+       copyUsbPath(root)
+      }
      }
-     return@runOnUiThread
-    }
-    if(path!=lastUsbPath) {
-     lastUsbPath=path
-     copyUsbPath(root)
+    } catch(e:Exception) {
+     android.util.Log.e("UsbPlayer","USB detection worker failed",e)
+     detectionBusy.set(false)
+     runOnUiThread { if(!isFinishing) setStatus("U盘检测异常，请点击重新扫描",false) }
     }
    }
+  } catch(e:Exception) {
+   detectionBusy.set(false)
+   android.util.Log.e("UsbPlayer","Unable to start USB detection",e)
+   setStatus("无法启动U盘检测，请重新打开程序",false)
   }
  }
 
