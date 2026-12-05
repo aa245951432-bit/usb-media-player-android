@@ -13,6 +13,7 @@ import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
+import android.os.Environment
 import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
@@ -36,6 +37,9 @@ class MainActivity: Activity() {
  private var index=0
  private var pickerOpen=false
  private var receiverRegistered=false
+ private var copying=false
+ private var lastUsbPath:String?=null
+ private val usbPoll=object:Runnable { override fun run() { detectUsbByMountedPath(); handler.postDelayed(this,2000) } }
  private val next=Runnable { advance() }
  private val blue=Color.rgb(19,65,105)
  private val blueLight=Color.rgb(35,105,158)
@@ -64,10 +68,13 @@ class MainActivity: Activity() {
   window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
   window.decorView.systemUiVisibility=(View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY)
   buildChineseUi()
-  if(android.os.Build.VERSION.SDK_INT>=23 && checkSelfPermission(Manifest.permission.READ_EXTERNAL_STORAGE)!=PackageManager.PERMISSION_GRANTED) {
-   requestPermissions(arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE),77)
+  if(android.os.Build.VERSION.SDK_INT>=23) {
+   val missing=mutableListOf<String>()
+   if(checkSelfPermission(Manifest.permission.READ_EXTERNAL_STORAGE)!=PackageManager.PERMISSION_GRANTED) missing.add(Manifest.permission.READ_EXTERNAL_STORAGE)
+   if(checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE)!=PackageManager.PERMISSION_GRANTED) missing.add(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+   if(missing.isNotEmpty()) requestPermissions(missing.toTypedArray(),77)
   }
-  savedUri()?.let { copyUsb(it) } ?: setStatus("请插入U盘；首次使用需要选择U盘根目录并授权",false)
+  setStatus("正在检查U盘…",true)
  }
 
  private fun dp(v:Int)= (v*resources.displayMetrics.density+0.5f).toInt()
@@ -148,6 +155,8 @@ class MainActivity: Activity() {
  }
  override fun onStart() {
   super.onStart()
+  handler.removeCallbacks(usbPoll)
+  handler.post(usbPoll)
   if(!receiverRegistered) {
    val f=IntentFilter().apply {
     addAction(Intent.ACTION_MEDIA_MOUNTED); addAction(Intent.ACTION_MEDIA_EJECT)
@@ -157,9 +166,122 @@ class MainActivity: Activity() {
   }
  }
  override fun onStop() {
+  handler.removeCallbacks(usbPoll)
   if(receiverRegistered) { try { unregisterReceiver(mediaReceiver) } catch (_:Exception) {}; receiverRegistered=false }
   super.onStop()
  }
+ private fun detectUsbByMountedPath() {
+  if(copying) return
+  val root=findMountedUsbRoot()
+  if(root==null) {
+   if(lastUsbPath!=null) {
+    lastUsbPath=null
+    setStatus("未检测到U盘，请插入U盘",false)
+   }
+   return
+  }
+  val path=try { root.canonicalPath } catch (_:Exception) { root.absolutePath }
+  if(path!=lastUsbPath) {
+   lastUsbPath=path
+   copyUsbPath(root)
+  }
+ }
+
+ private fun findMountedUsbRoot():File? {
+  val candidates=linkedMapOf<String,File>()
+  // Android 6 exposes removable volumes through getExternalFilesDirs().
+  try {
+   val dirs=getExternalFilesDirs(null)
+   if(dirs!=null) for(dir in dirs) {
+    if(dir==null) continue
+    var root:File?=dir
+    repeat(4) { root=root?.parentFile }
+    if(root!=null) candidates[root!!.absolutePath]=root!!
+   }
+  } catch (_:Exception) {}
+
+  // Common Rockchip/legacy Android mount locations.
+  try {
+   val storage=File("/storage")
+   storage.listFiles()?.forEach { f ->
+    if(f.isDirectory && f.name!="emulated" && f.name!="self") candidates[f.absolutePath]=f
+   }
+  } catch (_:Exception) {}
+  val extra=listOf("/mnt/usb_storage","/mnt/udisk","/mnt/usb","/mnt/media_rw")
+  for(p in extra) {
+   val f=File(p)
+   if(f.isDirectory) {
+    if(p=="/mnt/media_rw") f.listFiles()?.forEach { if(it.isDirectory) candidates[it.absolutePath]=it }
+    else candidates[f.absolutePath]=f
+   }
+  }
+
+  for(root in candidates.values) {
+   try {
+    val path=root.canonicalPath
+    if(path=="/storage/emulated" || path=="/storage/self" || path=="/mnt/media_rw") continue
+    if(!root.exists() || !root.isDirectory || !root.canRead()) continue
+    if(android.os.Build.VERSION.SDK_INT>=21 && !Environment.isExternalStorageRemovable(root)) continue
+    if(Environment.getExternalStorageState(root)!=Environment.MEDIA_MOUNTED) continue
+    // The app-specific path returned by getExternalFilesDirs must resolve to a volume root.
+    return root
+   } catch (_:Exception) {}
+  }
+  return null
+ }
+
+ private fun copyUsbPath(root:File) {
+  copying=true
+  setStatus("检测到U盘："+root.name+"，正在复制全部文件…",true)
+  buttons.visibility=View.VISIBLE
+  worker.execute {
+   try {
+    val dest=File(filesDir,"USB内容").apply { mkdirs() }
+    val copied=copyFileTree(root,dest,root.canonicalFile)
+    runOnUiThread {
+     copying=false
+     count.text="本次更新："+copied+" 个文件"
+     setStatus("U盘复制完成，正在整理媒体文件",false)
+     scanAndPlay()
+    }
+   } catch(e:Exception) {
+    runOnUiThread {
+     copying=false
+     setStatus("U盘读取失败："+(e.message ?: "请检查存储权限"),false)
+     buttons.visibility=View.VISIBLE
+    }
+   }
+  }
+ }
+
+ private fun copyFileTree(source:File,target:File,usbRoot:File):Int {
+  var count=0
+  val canonical=try { source.canonicalFile } catch (_:Exception) { return 0 }
+  if(!canonical.path.startsWith(usbRoot.path)) return 0
+  if(source.isDirectory) {
+   if(!target.exists()) target.mkdirs()
+   val children=source.listFiles() ?: return 0
+   for(child in children) {
+    // Avoid copying filesystem bookkeeping entries.
+    if(child.name=="." || child.name=="..") continue
+    count+=copyFileTree(child,File(target,child.name),usbRoot)
+   }
+  } else if(source.isFile) {
+   val changed=!target.exists() || target.length()!=source.length() ||
+       (source.lastModified()>0 && target.lastModified()!=source.lastModified())
+   if(changed) {
+    try {
+     source.inputStream().buffered().use { input ->
+      FileOutputStream(target).buffered().use { output -> input.copyTo(output) }
+     }
+     target.setLastModified(source.lastModified())
+     count++
+    } catch (_:Exception) {}
+   }
+  }
+  return count
+ }
+
  private fun savedUri()=getSharedPreferences("usb",0).getString("tree",null)?.let { Uri.parse(it) }
  private fun chooseUsb() {
   if(pickerOpen) return
