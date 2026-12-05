@@ -29,6 +29,8 @@ import java.io.FileOutputStream
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 
+private data class CopyStats(val videos:Int=0,val images:Int=0) { val total:Int get()=videos+images }
+
 private class CropVideoView(context:Context):VideoView(context) {
  private var sourceWidth=0
  private var sourceHeight=0
@@ -60,6 +62,7 @@ class MainActivity: Activity() {
  private lateinit var video:VideoView
  private lateinit var info:TextView
  private lateinit var count:TextView
+ private var lastCopyStats=CopyStats()
  private lateinit var buttons:LinearLayout
  private lateinit var categoryButtons:LinearLayout
  private lateinit var statusDot:TextView
@@ -181,9 +184,9 @@ class MainActivity: Activity() {
   statusPanel.addView(statusDot)
   info=label("请插入U盘",15f,Color.WHITE,true)
   statusPanel.addView(info,LinearLayout.LayoutParams(0,-2,1f))
-  count=label("等待设备",12f,Color.LTGRAY)
+  count=label("视频 0 个  图片 0 张\n复制文件总数 0 个",12f,Color.rgb(205,226,244))
   statusPanel.addView(count)
-  rootPanel.addView(statusPanel,LinearLayout.LayoutParams(-1,dp(42)))
+  rootPanel.addView(statusPanel,LinearLayout.LayoutParams(-1,dp(54)))
 
   stagePanel=FrameLayout(this).apply {
    background=rounded(Color.rgb(0,0,0),12)
@@ -400,12 +403,12 @@ class MainActivity: Activity() {
   worker.execute {
    try {
     val dest=File(filesDir,"USB内容")
-    val copied=replaceWithFreshCopy(dest) { staging -> copyFileTree(root,staging,root.canonicalFile) }
+    val stats=replaceWithFreshCopy(dest) { staging -> copyFileTree(root,staging,root.canonicalFile) }
     runOnUiThread {
      copying=false
      getSharedPreferences("usb",0).edit().putString("lastCopiedUsbPath",root.canonicalPath).apply()
      lastUsbPath=root.canonicalPath
-     count.text="本次更新："+copied+" 个文件"
+     lastCopyStats=stats\n     count.text="视频 "+stats.videos+" 个  图片 "+stats.images+" 张\\n复制文件总数 "+stats.total+" 个"
      setStatus("U盘复制完成，正在整理媒体文件",false)
      scanAndPlay()
     }
@@ -419,7 +422,7 @@ class MainActivity: Activity() {
   }
  }
 
- private fun replaceWithFreshCopy(dest:File, copier:(File)->Int):Int {
+ private fun replaceWithFreshCopy(dest:File, copier:(File)->CopyStats):CopyStats {
   val staging=File(filesDir,"USB内容_新副本")
   val backup=File(filesDir,"USB内容_旧副本")
   deleteRecursively(staging)
@@ -444,7 +447,7 @@ class MainActivity: Activity() {
   if(file.isDirectory) file.listFiles()?.forEach { deleteRecursively(it) }
   if(file.exists() && !file.delete()) error("无法清理旧文件："+file.name)
  }
- private fun copyFileTree(source:File,target:File,usbRoot:File):Int {
+ private fun copyFileTree(source:File,target:File,usbRoot:File):CopyStats {
   if(!source.isDirectory) error("U盘根目录不可读取")
   if(!target.exists() && !target.mkdirs()) error("无法创建媒体目录")
   val mediaExt=setOf("mp4","m4v","3gp","webm","mkv","avi","mov","jpg","jpeg","png","bmp","gif","webp")
@@ -492,7 +495,7 @@ class MainActivity: Activity() {
     val root=DocumentFile.fromTreeUri(this,uri) ?: error("U盘不可访问，请重新授权")
     if(!root.canRead()) error("没有U盘读取权限，请重新授权")
     val dest=File(filesDir,"USB内容")
-    val n=replaceWithFreshCopy(dest) { staging -> copyTree(root,staging) }
+    val stats=replaceWithFreshCopy(dest) { staging -> copyTree(root,staging) }
     runOnUiThread {
      copying=false
      setStatus("复制完成，已更新 $n 个文件",false)
@@ -563,7 +566,7 @@ class MainActivity: Activity() {
   items.clear(); activeItems.clear(); val base=File(filesDir,"USB内容")
   base.listFiles()?.filter { it.isFile && it.extension.toLowerCase() in setOf("mp4","m4v","3gp","webm","mkv","avi","mov","jpg","jpeg","png","bmp","gif","webp") }
    ?.sortedBy { it.path.toLowerCase() }?.forEach { items.add(it) }
-  count.text="媒体文件："+items.size+" 个"
+  val videoCount=items.count { it.extension.toLowerCase() in setOf("mp4","m4v","3gp","webm","mkv","avi","mov") }\n  val imageCount=items.size-videoCount\n  count.text="视频 "+videoCount+" 个  图片 "+imageCount+" 张\\n媒体文件总数 "+items.size+" 个"
   if(items.isEmpty()) {
    setPlaybackMode(false)
    setStatus("文件已复制，但没有找到可播放的图片或视频",false)
