@@ -78,6 +78,7 @@ class MainActivity: Activity() {
  private lateinit var progressLabel:TextView
  private lateinit var playbackProgress:SeekBar
  private var draggingProgress=false
+ private var imagePaused=false
  private lateinit var rootPanel:LinearLayout
  private val items=mutableListOf<File>()
  private val activeItems=mutableListOf<File>()
@@ -362,7 +363,7 @@ class MainActivity: Activity() {
    if(video.visibility==View.VISIBLE) {
     if(video.isPlaying) video.pause() else video.start()
    } else if(image.visibility==View.VISIBLE) {
-    if(handler.hasCallbacks(next)) handler.removeCallbacks(next) else handler.postDelayed(next,8000)
+    if(imagePaused) { imagePaused=false; handler.postDelayed(next,8000) } else { handler.removeCallbacks(next); imagePaused=true }
    } else if(items.isNotEmpty()) {
     activeItems.clear(); activeItems.addAll(items); index=0; play()
    } else setStatus("请先插入U盘",false)
