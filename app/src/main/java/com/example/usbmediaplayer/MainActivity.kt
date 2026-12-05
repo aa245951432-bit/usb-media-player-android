@@ -501,8 +501,9 @@ class MainActivity: Activity() {
     val stats=replaceWithFreshCopy(dest) { staging -> copyTree(root,staging) }
     runOnUiThread {
      copying=false
-     setStatus("复制完成，已更新 $n 个文件",false)
-     count.text="正在整理媒体文件"
+     lastCopyStats=stats
+     count.text="视频 "+stats.videos+" 个  图片 "+stats.images+" 张\\n复制文件总数 "+stats.total+" 个"
+     setStatus("复制完成，共更新 "+stats.total+" 个媒体文件",false)
      scanAndPlay()
     }
    } catch(e:Exception) { runOnUiThread {
