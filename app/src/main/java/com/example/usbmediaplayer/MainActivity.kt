@@ -1,5 +1,7 @@
 package com.example.usbmediaplayer
 import android.app.Activity
+import android.Manifest
+import android.content.pm.PackageManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -62,6 +64,9 @@ class MainActivity: Activity() {
   frame.addView(video,FrameLayout.LayoutParams(-1,-1)); frame.addView(image,FrameLayout.LayoutParams(-1,-1))
   frame.addView(info,FrameLayout.LayoutParams(-1,-2,Gravity.TOP)); frame.addView(buttons,FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM))
   setContentView(frame)
+  if(android.os.Build.VERSION.SDK_INT >= 23 && checkSelfPermission(Manifest.permission.READ_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
+   requestPermissions(arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE), 77)
+  }
   savedUri()?.let { copyUsb(it) } ?: run { info.text="请插入U盘；检测到后请授权U盘根目录（首次使用）"; buttons.visibility=View.VISIBLE }
  }
 
