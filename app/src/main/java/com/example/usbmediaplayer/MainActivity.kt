@@ -150,17 +150,21 @@ class MainActivity: Activity() {
    scaleType=ImageView.ScaleType.FIT_CENTER
    if(iconName!=null) {
     try {
-     val data=assets.open("f135_"+iconName+".png").use { it.readBytes() }
+     val encoded=assets.open("f135_"+iconName+".b64").bufferedReader().use { it.readText().trim() }
+     val data=Base64.decode(encoded,Base64.DEFAULT)
      setImageBitmap(BitmapFactory.decodeByteArray(data,0,data.size))
-    } catch (_:Exception) {}
+    } catch (_:Exception) {
+     setImageDrawable(null)
+    }
    } else {
     setImageDrawable(null)
    }
   }
-  if(iconName==null) {
-   tile.addView(TextView(this).apply { text="⚙"; textSize=30f; gravity=Gravity.CENTER; setTextColor(Color.WHITE) },LinearLayout.LayoutParams(dp(42),dp(42)))
+  if(iconName==null || icon.drawable==null) {
+   val fallback=if(iconName=="exit") "↪" else "⚙"
+   tile.addView(TextView(this).apply { text=fallback; textSize=30f; gravity=Gravity.CENTER; setTextColor(Color.WHITE) },LinearLayout.LayoutParams(dp(42),dp(42)))
   } else {
-   val iconSize=if(iconName=="exit") dp(40) else dp(64)
+   val iconSize=dp(64)
    tile.addView(icon,LinearLayout.LayoutParams(iconSize,iconSize))
   }
   tile.addView(TextView(this).apply { text=title; textSize=15f; setTextColor(Color.WHITE); gravity=Gravity.CENTER; setTypeface(Typeface.DEFAULT,Typeface.BOLD) })
