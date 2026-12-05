@@ -42,7 +42,6 @@ class MainActivity: Activity() {
  private lateinit var statusPanel:LinearLayout
  private lateinit var stagePanel:FrameLayout
  private lateinit var idlePanel:LinearLayout
- private lateinit var footerHint:TextView
  private lateinit var rootPanel:LinearLayout
  private val items=mutableListOf<File>()
  private val activeItems=mutableListOf<File>()
@@ -189,8 +188,6 @@ class MainActivity: Activity() {
   categoryButtons.addView(makeF135Button("播放设置",null,orange) { showPlaybackSettings() },LinearLayout.LayoutParams(0,dp(112),1f).apply { marginStart=dp(4) })
   rootPanel.addView(categoryButtons,LinearLayout.LayoutParams(-1,dp(132)))
   rootPanel.addView(buttons,LinearLayout.LayoutParams(-1,dp(82)))
-  footerHint=label("支持视频与图片混合循环播放",12f,Color.rgb(155,177,197)).apply { gravity=Gravity.CENTER }
-  rootPanel.addView(footerHint,LinearLayout.LayoutParams(-1,dp(22)))
   setContentView(rootPanel)
  }
 
@@ -425,7 +422,6 @@ class MainActivity: Activity() {
    statusPanel.visibility=View.GONE
    buttons.visibility=View.GONE
    categoryButtons.visibility=View.GONE
-   footerHint.visibility=View.GONE
    rootPanel.setPadding(0,0,0,0)
    stagePanel.background=null
    val lp=stagePanel.layoutParams as LinearLayout.LayoutParams
@@ -438,7 +434,6 @@ class MainActivity: Activity() {
    statusPanel.visibility=View.VISIBLE
    buttons.visibility=View.VISIBLE
    categoryButtons.visibility=View.VISIBLE
-   footerHint.visibility=View.VISIBLE
    rootPanel.setPadding(dp(12),dp(10),dp(12),dp(10))
    stagePanel.background=rounded(Color.rgb(0,0,0),12)
   }
