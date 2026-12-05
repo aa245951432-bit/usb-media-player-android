@@ -347,13 +347,24 @@ class MainActivity: Activity() {
  private fun showImageThumbnails() {
   val pics=items.filter { it.extension.toLowerCase() in setOf("jpg","jpeg","png","bmp","gif","webp") }
   if(pics.isEmpty()) { setStatus("当前没有图片可预览",false); return }
-  val names=pics.mapIndexed { i,f -> (i+1).toString()+". "+f.name }.toTypedArray()
-  AlertDialog.Builder(this).setTitle("图片缩略图列表（"+pics.size+"）").setItems(names) { _,which ->
-   activeItems.clear()
-   activeItems.addAll(pics)
-   index=which
-   play()
-  }.setNegativeButton("关闭",null).show()
+  val scroll=ScrollView(this)
+  val grid=GridLayout(this).apply { columnCount=3; setPadding(dp(8),dp(8),dp(8),dp(8)) }
+  for((i,file) in pics.withIndex()) {
+   val cell=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; gravity=Gravity.CENTER; setPadding(dp(5),dp(5),dp(5),dp(5)); background=rounded(Color.rgb(232,242,255),8) }
+   val thumb=ImageView(this).apply {
+    scaleType=ImageView.ScaleType.CENTER_CROP
+    try { setImageBitmap(BitmapFactory.decodeFile(file.absolutePath)) } catch (_:Exception) {}
+   }
+   cell.addView(thumb,LinearLayout.LayoutParams(dp(112),dp(76)))
+   cell.addView(TextView(this).apply { text=file.name; textSize=10f; setTextColor(Color.rgb(20,45,80)); maxLines=2; gravity=Gravity.CENTER })
+   cell.setOnClickListener {
+    activeItems.clear(); activeItems.addAll(pics); index=i
+    play()
+   }
+   grid.addView(cell,GridLayout.LayoutParams().apply { width=dp(122); height=dp(112); setMargins(dp(3),dp(3),dp(3),dp(3)) })
+  }
+  scroll.addView(grid)
+  AlertDialog.Builder(this).setTitle("图片缩略图（"+pics.size+"）").setView(scroll).setNegativeButton("关闭",null).show()
  }
  private fun previous() {
   if(activeItems.isNotEmpty()) { index=(index-1+activeItems.size)%activeItems.size; play() }
