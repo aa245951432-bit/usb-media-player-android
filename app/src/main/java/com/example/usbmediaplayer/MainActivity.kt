@@ -344,8 +344,8 @@ class MainActivity: Activity() {
   val canonical=try { source.canonicalFile } catch (_:Exception) { return 0 }
   if(!canonical.path.startsWith(usbRoot.path)) return 0
   if(source.isDirectory) {
-   if(!target.exists()) target.mkdirs()
-   val children=source.listFiles() ?: return 0
+   if(!target.exists() && !target.mkdirs()) error("无法创建目录："+target.name)
+   val children=source.listFiles() ?: error("无法读取U盘目录："+source.name)
    for(child in children) {
     // Avoid copying filesystem bookkeeping entries.
     if(child.name=="." || child.name=="..") continue
