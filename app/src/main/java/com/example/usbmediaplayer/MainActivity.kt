@@ -63,6 +63,7 @@ class MainActivity: Activity() {
  private lateinit var headerPanel:LinearLayout
  private lateinit var statusPanel:LinearLayout
  private lateinit var stagePanel:FrameLayout
+ private lateinit var hiddenMenuHotspot:View
  private lateinit var idlePanel:LinearLayout
  private lateinit var rootPanel:LinearLayout
  private val items=mutableListOf<File>()
