@@ -204,37 +204,6 @@ class MainActivity: Activity() {
   tile.setOnClickListener { action() }
   return tile
  }
- private fun makeF135Button(title:String,iconName:String?,color:Int,action:()->Unit):LinearLayout {
-  val tile=LinearLayout(this).apply {
-   orientation=LinearLayout.VERTICAL; gravity=Gravity.CENTER
-   background=rounded(color,12); isClickable=true; isFocusable=true
-   setPadding(dp(6),dp(8),dp(6),dp(8))
-  }
-  val icon=ImageView(this).apply {
-   scaleType=ImageView.ScaleType.FIT_CENTER
-   if(iconName!=null) {
-    try {
-     val encoded=assets.open("f135_"+iconName+".b64").bufferedReader().use { it.readText().trim() }
-     val data=Base64.decode(encoded,Base64.DEFAULT)
-     setImageBitmap(BitmapFactory.decodeByteArray(data,0,data.size))
-    } catch (_:Exception) {
-     setImageDrawable(null)
-    }
-   } else {
-    setImageDrawable(null)
-   }
-  }
-  if(iconName==null || icon.drawable==null) {
-   val fallback=if(iconName=="exit") "↪" else "⚙"
-   tile.addView(TextView(this).apply { text=fallback; textSize=30f; gravity=Gravity.CENTER; setTextColor(Color.WHITE) },LinearLayout.LayoutParams(dp(42),dp(42)))
-  } else {
-   val iconSize=dp(64)
-   tile.addView(icon,LinearLayout.LayoutParams(iconSize,iconSize))
-  }
-  tile.addView(TextView(this).apply { text=title; textSize=15f; setTextColor(Color.WHITE); gravity=Gravity.CENTER; setTypeface(Typeface.DEFAULT,Typeface.BOLD) })
-  tile.setOnClickListener { action() }
-  return tile
- }
 
  private fun buildChineseUi() {
   rootPanel=LinearLayout(this).apply {
