@@ -88,6 +88,7 @@ class MainActivity: Activity() {
  private var copying=false
  private var lastUsbPath:String?=null
  private var pendingUsbRoot:File?=null
+ private var pendingUsbUri:Uri?=null
  private var usbCountdownSeconds=10
  private val autoCopyCountdown=object:Runnable {
   override fun run() {
@@ -126,6 +127,7 @@ class MainActivity: Activity() {
      Intent.ACTION_MEDIA_EJECT, Intent.ACTION_MEDIA_UNMOUNTED -> {
       handler.removeCallbacks(autoCopyCountdown)
       pendingUsbRoot=null
+      pendingUsbUri=null
       lastUsbPath=null
       getSharedPreferences("usb",0).edit().remove("lastCopiedUsbPath").apply()
       showUsbRemovedMessage()
@@ -323,7 +325,7 @@ class MainActivity: Activity() {
   }
   buttons.addView(makeF135Button("重新扫描U盘","usb",orange) {
    val mounted=findMountedUsbRoot()
-   if(mounted!=null) copyUsbPath(mounted) else savedUri()?.let { copyUsb(it) } ?: setStatus("请重新插入U盘",false)
+   if(mounted!=null) scheduleUsbCopy(mounted) else savedUri()?.let { scheduleUsbCopy(it) } ?: setStatus("请重新插入U盘",false)
   },LinearLayout.LayoutParams(dp(170),dp(76)).apply { marginEnd=dp(12) })
   buttons.addView(makeF135Button("退出程序","exit",Color.rgb(170,55,55)) {
    AlertDialog.Builder(this)
@@ -477,6 +479,7 @@ class MainActivity: Activity() {
       if(root==null || path==null) {
        handler.removeCallbacks(autoCopyCountdown)
        pendingUsbRoot=null
+       pendingUsbUri=null
        if(lastUsbPath!=null) {
         lastUsbPath=null
         getSharedPreferences("usb",0).edit().remove("lastCopiedUsbPath").apply()
@@ -564,10 +567,20 @@ class MainActivity: Activity() {
 
  private fun scheduleUsbCopy(root:File) {
   handler.removeCallbacks(autoCopyCountdown)
+  pendingUsbUri=null
   pendingUsbRoot=root
   // Mark the mounted path immediately so the 5-second USB poll does not restart
   // the 10-second countdown while the same drive remains connected.
   lastUsbPath=try { root.canonicalPath } catch (_:Exception) { root.absolutePath }
+  usbCountdownSeconds=10
+  setStatus("已检测到U盘，10秒后自动覆盖复制…",true)
+  handler.postDelayed(autoCopyCountdown,1000)
+ }
+
+ private fun scheduleUsbCopy(uri:Uri) {
+  handler.removeCallbacks(autoCopyCountdown)
+  pendingUsbRoot=null
+  pendingUsbUri=uri
   usbCountdownSeconds=10
   setStatus("已检测到U盘，10秒后自动覆盖复制…",true)
   handler.postDelayed(autoCopyCountdown,1000)
@@ -663,11 +676,11 @@ class MainActivity: Activity() {
     val f=d.flags and (Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
     try { contentResolver.takePersistableUriPermission(u,f) } catch (_:Exception) {}
     getSharedPreferences("usb",0).edit().putString("tree",u.toString()).apply()
-    copyUsb(u)
+    scheduleUsbCopy(u)
    } else setStatus("尚未授权，请重新选择U盘根目录",false)
   }
  }
- private fun copyUsb(uri:Uri) {
+ private fun copyUsbNow(uri:Uri) {
   if(copying) return
   copying=true
   setStatus("正在检查U盘根目录的视频和图片…",true)
