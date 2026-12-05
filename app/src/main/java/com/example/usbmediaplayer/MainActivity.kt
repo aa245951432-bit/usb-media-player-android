@@ -176,21 +176,36 @@ class MainActivity: Activity() {
   setOnClickListener { action() }
  }
  private fun makeModernTile(title:String,subtitle:String,color:Int,action:()->Unit):LinearLayout {
+  val symbol=when(title) {
+   "视频播放" -> "▶"
+   "图片浏览" -> "▧"
+   "播放设置" -> "⚙"
+   "重新扫描U盘" -> "↻"
+   "退出程序" -> "⏻"
+   else -> "•"
+  }
   val tile=LinearLayout(this).apply {
    orientation=LinearLayout.VERTICAL
    gravity=Gravity.CENTER
    background=GradientDrawable(GradientDrawable.Orientation.TL_BR,
-    intArrayOf(Color.argb(225,34,63,101),Color.argb(210,18,39,70))).apply {
-     cornerRadius=dp(16).toFloat()
-     setStroke(dp(1),Color.argb(105,165,205,245))
+    intArrayOf(Color.argb(238,34,67,108),Color.argb(220,15,36,65))).apply {
+     cornerRadius=dp(18).toFloat()
+     setStroke(dp(1),Color.argb(145,150,200,245))
    }
    isClickable=true
    isFocusable=true
-   setPadding(dp(10),dp(8),dp(10),dp(8))
+   setPadding(dp(12),dp(8),dp(12),dp(8))
+   elevation=dp(3).toFloat()
   }
   tile.addView(TextView(this).apply {
+   text=symbol
+   textSize=29f
+   setTextColor(Color.rgb(220,240,255))
+   gravity=Gravity.CENTER
+  },LinearLayout.LayoutParams(-1,0,1.15f))
+  tile.addView(TextView(this).apply {
    text=title
-   textSize=18f
+   textSize=17f
    setTextColor(Color.WHITE)
    gravity=Gravity.CENTER
    setTypeface(Typeface.DEFAULT,Typeface.BOLD)
@@ -198,13 +213,12 @@ class MainActivity: Activity() {
   tile.addView(TextView(this).apply {
    text=subtitle
    textSize=11f
-   setTextColor(Color.rgb(177,205,235))
+   setTextColor(Color.rgb(174,205,235))
    gravity=Gravity.CENTER
   })
   tile.setOnClickListener { action() }
   return tile
  }
-
  private fun buildChineseUi() {
   rootPanel=LinearLayout(this).apply {
    orientation=LinearLayout.VERTICAL
@@ -798,7 +812,7 @@ class MainActivity: Activity() {
    buttons.visibility=View.VISIBLE
    categoryButtons.visibility=View.VISIBLE
    rootPanel.setPadding(dp(12),dp(10),dp(12),dp(10))
-   stagePanel.background=rounded(Color.rgb(0,0,0),12)
+   stagePanel.background=GradientDrawable(GradientDrawable.Orientation.TL_BR,intArrayOf(Color.rgb(10,27,48),Color.rgb(18,47,78))).apply { cornerRadius=dp(18).toFloat(); setStroke(dp(1),Color.argb(150,140,190,235)) }
   }
  }
 
