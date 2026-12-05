@@ -22,10 +22,26 @@ import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
 import android.widget.*
+import android.view.View.MeasureSpec
 import androidx.documentfile.provider.DocumentFile
 import java.io.File
 import java.io.FileOutputStream
 import java.util.concurrent.Executors
+
+private class CropVideoView(context:Context):VideoView(context) {
+ override fun onMeasure(widthMeasureSpec:Int,heightMeasureSpec:Int) {
+  val boxW=MeasureSpec.getSize(widthMeasureSpec)
+  val boxH=MeasureSpec.getSize(heightMeasureSpec)
+  val vw=videoWidth
+  val vh=videoHeight
+  if(vw>0 && vh>0 && boxW>0 && boxH>0) {
+   val scale=maxOf(boxW.toFloat()/vw,boxH.toFloat()/vh)
+   setMeasuredDimension((vw*scale).toInt(),(vh*scale).toInt())
+  } else {
+   setMeasuredDimension(boxW,boxH)
+  }
+ }
+}
 
 class MainActivity: Activity() {
  private val picker=42
@@ -156,7 +172,7 @@ class MainActivity: Activity() {
    background=rounded(Color.rgb(0,0,0),12)
   }
   image=ImageView(this).apply { scaleType=ImageView.ScaleType.CENTER_CROP; visibility=View.GONE }
-  video=VideoView(this).apply {
+  video=CropVideoView(this).apply {
    setOnCompletionListener { advance() }
    setOnErrorListener { _,_,_-> setStatus("视频无法播放，正在切换下一个文件",false); advance(); true }
   }
@@ -166,7 +182,7 @@ class MainActivity: Activity() {
    addView(label("等待U盘或选择本地媒体",18f,Color.WHITE,true).apply { gravity=Gravity.CENTER })
    addView(label("插入U盘后，选择U盘根目录完成首次授权",13f,Color.LTGRAY).apply { gravity=Gravity.CENTER })
   }
-  stagePanel.addView(video,FrameLayout.LayoutParams(-1,-1))
+  stagePanel.addView(video,FrameLayout.LayoutParams(-1,-1,Gravity.CENTER).apply { gravity=Gravity.CENTER })
   stagePanel.addView(image,FrameLayout.LayoutParams(-1,-1))
   stagePanel.addView(idlePanel,FrameLayout.LayoutParams(-1,-1))
   rootPanel.addView(stagePanel,LinearLayout.LayoutParams(-1,0,1f))
@@ -496,7 +512,7 @@ class MainActivity: Activity() {
    image.setImageURI(Uri.fromFile(f)); handler.postDelayed(next,8000)
   } else {
    image.visibility=View.GONE; video.visibility=View.VISIBLE
-   video.setVideoPath(f.absolutePath); video.setOnPreparedListener { mp -> mp.setVideoScalingMode(MediaPlayer.VIDEO_SCALING_MODE_SCALE_TO_FIT_WITH_CROPPING); mp.isLooping=false; mp.start() }
+   video.setVideoPath(f.absolutePath); video.setOnPreparedListener { mp -> mp.setVideoScalingMode(MediaPlayer.VIDEO_SCALING_MODE_SCALE_TO_FIT_WITH_CROPPING); mp.isLooping=false; video.requestLayout(); mp.start() }
   }
  }
  private fun advance() { if(activeItems.isNotEmpty()) { index=(index+1)%activeItems.size; play() } }
