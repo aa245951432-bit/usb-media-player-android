@@ -92,15 +92,19 @@ class MainActivity: Activity() {
  private var usbCountdownSeconds=10
  private val autoCopyCountdown=object:Runnable {
   override fun run() {
-   val root=pendingUsbRoot ?: return
-   if(!root.exists() || !root.isDirectory) {
+   val root=pendingUsbRoot
+   val uri=pendingUsbUri
+   if(root==null && uri==null) return
+   if(root!=null && (!root.exists() || !root.isDirectory)) {
     pendingUsbRoot=null
+    pendingUsbUri=null
     setStatus("U盘已移除，自动复制已取消",false)
     return
    }
    if(usbCountdownSeconds<=1) {
     pendingUsbRoot=null
-    copyUsbPath(root)
+    pendingUsbUri=null
+    if(root!=null) copyUsbPath(root) else copyUsbNow(uri!!)
    } else {
     usbCountdownSeconds--
     setStatus("已检测到U盘，"+usbCountdownSeconds+"秒后自动覆盖复制…",true)
