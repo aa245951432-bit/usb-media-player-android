@@ -29,19 +29,23 @@ import java.io.FileOutputStream
 import java.util.concurrent.Executors
 
 private class CropVideoView(context:Context):VideoView(context) {
+ private var sourceWidth=0
+ private var sourceHeight=0
+ fun setSourceVideoSize(width:Int,height:Int) {
+  sourceWidth=width
+  sourceHeight=height
+  requestLayout()
+ }
  override fun onMeasure(widthMeasureSpec:Int,heightMeasureSpec:Int) {
   val boxW=MeasureSpec.getSize(widthMeasureSpec)
   val boxH=MeasureSpec.getSize(heightMeasureSpec)
-  val vw=videoWidth
-  val vh=videoHeight
-  if(vw>0 && vh>0 && boxW>0 && boxH>0) {
-   val scale=maxOf(boxW.toFloat()/vw,boxH.toFloat()/vh)
-   setMeasuredDimension((vw*scale).toInt(),(vh*scale).toInt())
+  if(sourceWidth>0 && sourceHeight>0 && boxW>0 && boxH>0) {
+   val scale=maxOf(boxW.toFloat()/sourceWidth,boxH.toFloat()/sourceHeight)
+   setMeasuredDimension((sourceWidth*scale).toInt(),(sourceHeight*scale).toInt())
   } else {
    setMeasuredDimension(boxW,boxH)
   }
  }
-}
 
 class MainActivity: Activity() {
  private val picker=42
@@ -512,7 +516,7 @@ class MainActivity: Activity() {
    image.setImageURI(Uri.fromFile(f)); handler.postDelayed(next,8000)
   } else {
    image.visibility=View.GONE; video.visibility=View.VISIBLE
-   video.setVideoPath(f.absolutePath); video.setOnPreparedListener { mp -> mp.setVideoScalingMode(MediaPlayer.VIDEO_SCALING_MODE_SCALE_TO_FIT_WITH_CROPPING); mp.isLooping=false; video.requestLayout(); mp.start() }
+   video.setVideoPath(f.absolutePath); video.setOnPreparedListener { mp -> mp.setVideoScalingMode(MediaPlayer.VIDEO_SCALING_MODE_SCALE_TO_FIT_WITH_CROPPING); mp.isLooping=false; (video as? CropVideoView)?.setSourceVideoSize(mp.videoWidth,mp.videoHeight); mp.start() }
   }
  }
  private fun advance() { if(activeItems.isNotEmpty()) { index=(index+1)%activeItems.size; play() } }
