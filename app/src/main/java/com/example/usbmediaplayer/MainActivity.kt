@@ -280,7 +280,7 @@ class MainActivity: Activity() {
     val encoded=assets.open("home_background.b64").bufferedReader().use { it.readText() }
     val bytes=android.util.Base64.decode(encoded,android.util.Base64.DEFAULT)
     val bitmap=BitmapFactory.decodeByteArray(bytes,0,bytes.size)
-    android.graphics.drawable.BitmapDrawable(resources,bitmap).apply { alpha=238 }
+    android.graphics.drawable.BitmapDrawable(resources,bitmap).apply { alpha=255 }
    } catch(e:Exception) {
     android.util.Log.e("UsbPlayer","Home background image could not be loaded",e)
     GradientDrawable(GradientDrawable.Orientation.TL_BR,intArrayOf(Color.rgb(203,220,255),Color.rgb(229,225,255),Color.rgb(181,203,255)))
@@ -317,7 +317,11 @@ class MainActivity: Activity() {
   rootPanel.addView(statusPanel,LinearLayout.LayoutParams(-1,dp(58)).apply { topMargin=dp(4); bottomMargin=dp(8) })
 
   stagePanel=FrameLayout(this).apply {
-   background=GradientDrawable(GradientDrawable.Orientation.TL_BR,intArrayOf(Color.rgb(0,75,210),Color.rgb(85,90,230))).apply { cornerRadius=dp(22).toFloat(); setStroke(dp(2),white) }
+   background=GradientDrawable().apply {
+    setColor(Color.argb(218,0,8,28))
+    cornerRadius=dp(22).toFloat()
+    setStroke(dp(2),Color.argb(235,255,255,255))
+   }
    clipToOutline=true
   }
   image=ImageView(this).apply { scaleType=ImageView.ScaleType.CENTER_CROP; visibility=View.GONE }
@@ -346,7 +350,6 @@ class MainActivity: Activity() {
    heroLinks.addView(label(t,16f,white,true).apply { gravity=Gravity.CENTER; setPadding(dp(18),dp(4),dp(18),dp(4)); setOnClickListener { if(a=="video") startCategory("video") else if(a=="image") startCategory("image") else { if(items.isNotEmpty()) { activeItems.clear(); activeItems.addAll(items); index=0; play() } } } })
   }
   idlePanel.addView(heroLinks,LinearLayout.LayoutParams(-1,dp(38)))
-  stagePanel.addView(LandscapeBackdropView(this),FrameLayout.LayoutParams(-1,-1))
   stagePanel.addView(video,FrameLayout.LayoutParams(-1,-1))
   stagePanel.addView(image,FrameLayout.LayoutParams(-1,-1))
   stagePanel.addView(idlePanel,FrameLayout.LayoutParams(-1,-1))
