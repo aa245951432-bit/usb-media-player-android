@@ -47,6 +47,8 @@ private class CropVideoView(context:Context):VideoView(context) {
   }
  }
 
+}
+
 class MainActivity: Activity() {
  private val picker=42
  private val worker=Executors.newSingleThreadExecutor()
@@ -521,5 +523,4 @@ class MainActivity: Activity() {
  }
  private fun advance() { if(activeItems.isNotEmpty()) { index=(index+1)%activeItems.size; play() } }
  override fun onDestroy() { handler.removeCallbacks(next); worker.shutdown(); super.onDestroy() }
-}
 }
