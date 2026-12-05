@@ -1,6 +1,7 @@
 package com.example.usbmediaplayer
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.Manifest
 import android.content.pm.PackageManager
 import android.content.BroadcastReceiver
@@ -155,7 +156,7 @@ class MainActivity: Activity() {
   }
   categoryButtons.addView(makeButton("🎬 视频播放",blueLight) { startCategory("video") },LinearLayout.LayoutParams(0,dp(48),1f).apply { marginEnd=dp(4) })
   categoryButtons.addView(makeButton("🖼 图片浏览",blueLight) { startCategory("image") },LinearLayout.LayoutParams(0,dp(48),1f).apply { marginStart=dp(4); marginEnd=dp(4) })
-  categoryButtons.addView(makeButton("🔁 混合播放",orange) { startCategory("all") },LinearLayout.LayoutParams(0,dp(48),1f).apply { marginStart=dp(4) })
+  categoryButtons.addView(makeButton("⚙ 播放设置",orange) { showPlaybackSettings() },LinearLayout.LayoutParams(0,dp(48),1f).apply { marginStart=dp(4) })
   rootPanel.addView(categoryButtons,LinearLayout.LayoutParams(-1,dp(55)))
   rootPanel.addView(buttons,LinearLayout.LayoutParams(-1,dp(57)))
   footerHint=label("支持视频与图片混合循环播放",12f,Color.rgb(155,177,197)).apply { gravity=Gravity.CENTER }
@@ -413,6 +414,20 @@ class MainActivity: Activity() {
    index=0; play()
   }
  }
+ private fun showPlaybackSettings() {
+  val modes=arrayOf("视频和图片混合循环播放","仅播放视频","仅播放图片")
+  val current=getSharedPreferences("player",0).getInt("mode",0)
+  AlertDialog.Builder(this)
+   .setTitle("播放设置")
+   .setSingleChoiceItems(modes,current) { dialog,which ->
+    getSharedPreferences("player",0).edit().putInt("mode",which).apply()
+    dialog.dismiss()
+    startCategory(when(which) { 1 -> "video"; 2 -> "image"; else -> "all" })
+   }
+   .setNegativeButton("取消",null)
+   .show()
+ }
+
  private fun startCategory(category:String) {
   activeItems.clear()
   when(category) {
