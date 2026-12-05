@@ -522,3 +522,4 @@ class MainActivity: Activity() {
  private fun advance() { if(activeItems.isNotEmpty()) { index=(index+1)%activeItems.size; play() } }
  override fun onDestroy() { handler.removeCallbacks(next); worker.shutdown(); super.onDestroy() }
 }
+}
