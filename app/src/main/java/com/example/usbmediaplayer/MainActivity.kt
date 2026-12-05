@@ -149,7 +149,10 @@ class MainActivity: Activity() {
   }
   if(iconName==null) {
    tile.addView(TextView(this).apply { text="⚙"; textSize=30f; gravity=Gravity.CENTER; setTextColor(Color.WHITE) },LinearLayout.LayoutParams(dp(42),dp(42)))
-  } else tile.addView(icon,LinearLayout.LayoutParams(dp(64),dp(64)))
+  } else {
+   val iconSize=if(iconName=="exit") dp(40) else dp(64)
+   tile.addView(icon,LinearLayout.LayoutParams(iconSize,iconSize))
+  }
   tile.addView(TextView(this).apply { text=title; textSize=15f; setTextColor(Color.WHITE); gravity=Gravity.CENTER; setTypeface(Typeface.DEFAULT,Typeface.BOLD) })
   tile.setOnClickListener { action() }
   return tile
