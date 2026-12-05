@@ -835,6 +835,7 @@ class MainActivity: Activity() {
   handler.removeCallbacks(usbPoll)
   handler.removeCallbacks(autoCopyCountdown)
   pendingUsbRoot=null
+  pendingUsbUri=null
   handler.removeCallbacks(progressUpdater)
   worker.shutdown()
   detectionWorker.shutdown()
