@@ -221,35 +221,60 @@ class MainActivity: Activity() {
   return tile
  }
  private fun buildChineseUi() {
+  val navy=Color.rgb(9,43,116)
+  val deep=Color.rgb(9,52,139)
+  val white=Color.WHITE
+  fun glass(bg:Int,stroke:Int=Color.argb(190,255,255,255),radius:Int=18)=GradientDrawable(GradientDrawable.Orientation.TL_BR,intArrayOf(bg,Color.argb(225,210,231,255))).apply { cornerRadius=dp(radius).toFloat(); setStroke(dp(1),stroke) }
+  fun actionTile(title:String,icon:String,primary:Boolean,action:()->Unit):LinearLayout {
+   val tile=LinearLayout(this).apply {
+    orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER
+    background=if(primary) GradientDrawable(GradientDrawable.Orientation.TL_BR,intArrayOf(Color.rgb(0,177,255),Color.rgb(20,43,236),Color.rgb(120,0,235))).apply { cornerRadius=dp(20).toFloat(); setStroke(dp(2),Color.rgb(0,225,255)) }
+     else GradientDrawable(GradientDrawable.Orientation.TL_BR,intArrayOf(Color.argb(245,245,250,255),Color.argb(225,190,216,255))).apply { cornerRadius=dp(20).toFloat(); setStroke(dp(2),Color.argb(220,255,255,255)) }
+    setPadding(dp(10),dp(8),dp(10),dp(8)); isClickable=true; isFocusable=true; elevation=dp(5).toFloat()
+   }
+   val fg=if(primary) white else Color.rgb(10,35,91)
+   tile.addView(TextView(this).apply { text=icon; textSize=31f; setTextColor(fg); gravity=Gravity.CENTER },LinearLayout.LayoutParams(dp(54),-1))
+   tile.addView(TextView(this).apply { text=title; textSize=19f; setTextColor(fg); setTypeface(Typeface.DEFAULT,Typeface.BOLD); gravity=Gravity.CENTER_VERTICAL })
+   tile.setOnClickListener { action() }
+   return tile
+  }
   rootPanel=LinearLayout(this).apply {
    orientation=LinearLayout.VERTICAL
-   background=GradientDrawable(GradientDrawable.Orientation.TL_BR,intArrayOf(Color.rgb(7,16,32),Color.rgb(12,29,53),Color.rgb(20,43,72)))
-   setPadding(dp(12),dp(10),dp(12),dp(10))
+   background=GradientDrawable(GradientDrawable.Orientation.TL_BR,intArrayOf(Color.rgb(203,220,255),Color.rgb(229,225,255),Color.rgb(181,203,255)))
+   setPadding(dp(14),dp(8),dp(14),dp(8))
   }
-  headerPanel=LinearLayout(this).apply {
-   orientation=LinearLayout.VERTICAL
-   background=GradientDrawable(GradientDrawable.Orientation.TL_BR,intArrayOf(Color.rgb(15,43,78),Color.rgb(23,72,119),Color.rgb(35,94,143))).apply { cornerRadius=dp(18).toFloat(); setStroke(dp(1),Color.argb(180,255,255,255)) }; setPadding(dp(18),dp(10),dp(18),dp(10))
+  headerPanel=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER_VERTICAL; setPadding(dp(10),dp(2),dp(10),dp(2)) }
+  val logo=TextView(this).apply {
+   text="▶"; textSize=36f; gravity=Gravity.CENTER; setTextColor(white)
+   background=GradientDrawable(GradientDrawable.Orientation.TL_BR,intArrayOf(Color.rgb(0,225,255),Color.rgb(0,70,220))).apply { cornerRadius=dp(18).toFloat(); setStroke(dp(3),Color.rgb(100,235,255)) }
   }
-  headerPanel.addView(label("U盘多媒体播放器",24f,Color.WHITE,true))
-  headerPanel.addView(label("本地播放  ·  U盘自动更新",13f,Color.rgb(205,226,244)))
-  headerPanel.addView(label("MEDIA CENTER     V1.1.0",10f,Color.rgb(130,183,224),true))
-  rootPanel.addView(headerPanel,LinearLayout.LayoutParams(-1,dp(68)))
+  headerPanel.addView(logo,LinearLayout.LayoutParams(dp(76),dp(66)).apply { marginEnd=dp(20) })
+  val heading=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; gravity=Gravity.CENTER_VERTICAL }
+  heading.addView(label("U盘多媒体播放器",29f,Color.rgb(8,35,94),true))
+  heading.addView(label("本地播放 · U盘自动更新 · 离线运行",14f,Color.rgb(20,52,112)))
+  headerPanel.addView(heading,LinearLayout.LayoutParams(0,-1,1f))
+  val clock=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; gravity=Gravity.CENTER }
+  clock.addView(label(java.text.SimpleDateFormat("HH:mm",java.util.Locale.getDefault()).format(java.util.Date()),29f,white,true).apply { gravity=Gravity.CENTER })
+  clock.addView(label(java.text.SimpleDateFormat("yyyy-MM-dd E",java.util.Locale.CHINA).format(java.util.Date()),13f,white).apply { gravity=Gravity.CENTER })
+  headerPanel.addView(clock,LinearLayout.LayoutParams(dp(190),-1))
+  rootPanel.addView(headerPanel,LinearLayout.LayoutParams(-1,dp(78)))
 
   statusPanel=LinearLayout(this).apply {
    orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER_VERTICAL
-   background=GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,intArrayOf(Color.rgb(27,49,76),Color.rgb(20,39,64))).apply { cornerRadius=dp(14).toFloat(); setStroke(dp(1),Color.rgb(190,211,242)) }
-   setPadding(dp(12),dp(7),dp(12),dp(7))
+   background=GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,intArrayOf(Color.rgb(5,44,135),Color.rgb(12,77,181))).apply { cornerRadius=dp(17).toFloat(); setStroke(dp(2),Color.argb(210,255,255,255)) }
+   setPadding(dp(18),dp(6),dp(18),dp(6))
   }
-  statusDot=label("●",17f,Color.rgb(34,143,220),true)
+  statusDot=label("●",22f,Color.rgb(0,255,115),true)
   statusPanel.addView(statusDot)
-  info=label("请插入U盘",15f,Color.rgb(235,245,255),true)
-  statusPanel.addView(info,LinearLayout.LayoutParams(0,-2,1f))
-  count=label("视频 0 个  图片 0 张",13f,Color.rgb(180,207,235),true)
+  info=label("U盘未连接",19f,white,true)
+  statusPanel.addView(info,LinearLayout.LayoutParams(0,-2,1f).apply { marginStart=dp(12) })
+  count=label("▣ 视频 0 个     ▧ 图片 0 张",18f,white,true)
   statusPanel.addView(count)
-  rootPanel.addView(statusPanel,LinearLayout.LayoutParams(-1,dp(54)))
+  rootPanel.addView(statusPanel,LinearLayout.LayoutParams(-1,dp(58)).apply { topMargin=dp(4); bottomMargin=dp(8) })
 
   stagePanel=FrameLayout(this).apply {
-   background=GradientDrawable(GradientDrawable.Orientation.TL_BR,intArrayOf(Color.rgb(12,28,49),Color.rgb(17,43,70))).apply { cornerRadius=dp(18).toFloat(); setStroke(dp(1),Color.rgb(194,211,243)) }
+   background=GradientDrawable(GradientDrawable.Orientation.TL_BR,intArrayOf(Color.rgb(0,75,210),Color.rgb(85,90,230))).apply { cornerRadius=dp(22).toFloat(); setStroke(dp(2),white) }
+   clipToOutline=true
   }
   image=ImageView(this).apply { scaleType=ImageView.ScaleType.CENTER_CROP; visibility=View.GONE }
   video=CropVideoView(this).apply {
@@ -257,158 +282,68 @@ class MainActivity: Activity() {
    setOnErrorListener { _,_,_-> setStatus("视频无法播放，正在切换下一个文件",false); advance(); true }
   }
   idlePanel=LinearLayout(this).apply {
-   orientation=LinearLayout.VERTICAL
-   gravity=Gravity.CENTER
-   setPadding(dp(8),dp(8),dp(8),dp(8))
-   background=GradientDrawable(GradientDrawable.Orientation.TL_BR,intArrayOf(Color.rgb(19,65,112),Color.rgb(28,91,143),Color.rgb(48,91,143))).apply { cornerRadius=dp(18).toFloat(); setStroke(dp(1),Color.argb(210,255,255,255)) }
-  }
-  val dashboard=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; gravity=Gravity.CENTER; weightSum=10f }
-  val previewPanel=LinearLayout(this).apply {
    orientation=LinearLayout.VERTICAL; gravity=Gravity.CENTER
-   background=GradientDrawable(GradientDrawable.Orientation.TL_BR,intArrayOf(Color.rgb(20,75,125),Color.rgb(25,105,158),Color.rgb(37,75,125))).apply { cornerRadius=dp(16).toFloat(); setStroke(dp(1),Color.argb(220,255,255,255)) }
-   setPadding(dp(10),dp(10),dp(10),dp(10))
+   background=GradientDrawable(GradientDrawable.Orientation.TL_BR,intArrayOf(Color.rgb(0,75,220),Color.rgb(75,100,245),Color.rgb(105,45,205))).apply { cornerRadius=dp(20).toFloat() }
+   setPadding(dp(14),dp(8),dp(14),dp(8))
   }
-  previewPanel.addView(TextView(this).apply { text="▶"; textSize=48f; gravity=Gravity.CENTER; setTextColor(Color.WHITE) },LinearLayout.LayoutParams(-1,0,1f))
-  previewPanel.addView(label("多媒体展示播放系统",20f,Color.WHITE,true).apply { gravity=Gravity.CENTER })
-  previewPanel.addView(label("插入U盘后自动更新媒体内容",12f,Color.rgb(220,238,255)).apply { gravity=Gravity.CENTER })
-  dashboard.addView(previewPanel,LinearLayout.LayoutParams(-1,0,5.4f).apply { setMargins(0,0,0,dp(6)) })
-  val detailPanel=LinearLayout(this).apply {
-   orientation=LinearLayout.VERTICAL
-   background=GradientDrawable(GradientDrawable.Orientation.TL_BR,intArrayOf(Color.argb(235,29,53,82),Color.argb(230,19,39,65))).apply { cornerRadius=dp(16).toFloat(); setStroke(dp(1),Color.rgb(196,211,240)) }
-   setPadding(dp(10),dp(8),dp(10),dp(8))
+  val heroTitle=label("▶",54f,white,true).apply { gravity=Gravity.CENTER }
+  idlePanel.addView(heroTitle,LinearLayout.LayoutParams(-1,dp(58)))
+  idlePanel.addView(label("多媒体展示播放系统",31f,white,true).apply { gravity=Gravity.CENTER },LinearLayout.LayoutParams(-1,dp(48)))
+  idlePanel.addView(label("插入U盘即可自动更新媒体内容",14f,Color.rgb(225,240,255)).apply { gravity=Gravity.CENTER })
+  val film=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER; setPadding(dp(12),dp(8),dp(12),dp(8)) }
+  val filmColors=intArrayOf(Color.rgb(255,155,48),Color.rgb(20,180,240),Color.rgb(245,110,160),Color.rgb(65,120,220),Color.rgb(220,130,230),Color.rgb(45,160,220))
+  for(i in 0..5) {
+   val cell=TextView(this).apply { text=listOf("☀","≈","✿","▥","☼","✦")[i]; textSize=25f; gravity=Gravity.CENTER; setTextColor(white); background=rounded(filmColors[i],5) }
+   film.addView(cell,LinearLayout.LayoutParams(0,dp(58),1f).apply { marginStart=dp(3); marginEnd=dp(3) })
   }
-  val tabRow=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL }
-  tabRow.addView(makeButton("当前播放",Color.rgb(18,145,220)) { showCurrentMediaInfo() },LinearLayout.LayoutParams(0,dp(42),1f).apply { marginEnd=dp(4) })
-  tabRow.addView(makeButton("播放列表",Color.rgb(38,91,166)) { showMediaPlaylist() },LinearLayout.LayoutParams(0,dp(42),1f).apply { marginEnd=dp(4) })
-  tabRow.addView(makeButton("图片缩略图",Color.rgb(38,91,166)) { showImageThumbnails() },LinearLayout.LayoutParams(0,dp(42),1f))
-  detailPanel.addView(tabRow)
-  currentMediaLabel=label("当前没有播放媒体",16f,Color.rgb(241,247,255),true)
-  detailPanel.addView(currentMediaLabel,LinearLayout.LayoutParams(-1,dp(48)))
-  mediaDetailLabel=label("视频和图片将显示在这里",13f,Color.rgb(181,205,231))
-  detailPanel.addView(mediaDetailLabel,LinearLayout.LayoutParams(-1,0,1f))
-  progressLabel=label("播放进度  00:00 / 00:00",12f,Color.rgb(195,220,245),true)
-  detailPanel.addView(progressLabel)
-  playbackProgress=SeekBar(this).apply {
-   max=1000
-   progressTintList=android.content.res.ColorStateList.valueOf(Color.rgb(37,205,255))
-   thumbTintList=android.content.res.ColorStateList.valueOf(Color.WHITE)
-   setOnSeekBarChangeListener(object:SeekBar.OnSeekBarChangeListener {
-    override fun onStartTrackingTouch(seekBar:SeekBar?) { draggingProgress=true }
-    override fun onStopTrackingTouch(seekBar:SeekBar?) {
-     draggingProgress=false
-     try { if(video.visibility==View.VISIBLE && video.duration>0) video.seekTo((video.duration*playbackProgress.progress)/1000) } catch (_:Exception) {}
-    }
-    override fun onProgressChanged(seekBar:SeekBar?,value:Int,fromUser:Boolean) {}
-   })
+  idlePanel.addView(film,LinearLayout.LayoutParams(-1,dp(76)))
+  val heroLinks=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER }
+  for((t,a) in listOf(Pair("▣ 视频播放","video"),Pair("▧ 图片浏览","image"),Pair("⟳ 自动循环","loop"))) {
+   heroLinks.addView(label(t,16f,white,true).apply { gravity=Gravity.CENTER; setPadding(dp(18),dp(4),dp(18),dp(4)); setOnClickListener { if(a=="video") startCategory("video") else if(a=="image") startCategory("image") else { if(items.isNotEmpty()) { activeItems.clear(); activeItems.addAll(items); index=0; play() } } } })
   }
-  detailPanel.addView(playbackProgress,LinearLayout.LayoutParams(-1,dp(34)))
-  val controlRow=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER }
-  controlRow.addView(makeButton("上一项",Color.rgb(34,100,184)) { previous() },LinearLayout.LayoutParams(0,dp(42),1f).apply { marginEnd=dp(5) })
-  controlRow.addView(makeButton("暂停/继续",Color.rgb(18,145,220)) { togglePlayback() },LinearLayout.LayoutParams(0,dp(42),1f).apply { marginEnd=dp(5) })
-  controlRow.addView(makeButton("下一项",Color.rgb(34,100,184)) { advance() },LinearLayout.LayoutParams(0,dp(42),1f))
-  detailPanel.addView(controlRow)
-  dashboard.addView(detailPanel,LinearLayout.LayoutParams(-1,0,4.6f).apply { setMargins(0,dp(6),0,0) })
-  idlePanel.addView(dashboard,LinearLayout.LayoutParams(-1,-1))
-  stagePanel.addView(video,FrameLayout.LayoutParams(-1,-1,Gravity.CENTER).apply { gravity=Gravity.CENTER })
-  videoControls=LinearLayout(this).apply {
-   orientation=LinearLayout.VERTICAL
-   setPadding(dp(18),dp(10),dp(18),dp(10))
-   background=GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,intArrayOf(Color.argb(0,8,18,35),Color.argb(225,8,18,35))).apply { cornerRadius=dp(14).toFloat() }
-   visibility=View.GONE
-   isClickable=true
-  }
-  videoControlProgress=SeekBar(this).apply {
-   max=1000
-   setOnSeekBarChangeListener(object:SeekBar.OnSeekBarChangeListener {
-    override fun onStartTrackingTouch(seekBar:SeekBar?) { draggingProgress=true }
-    override fun onStopTrackingTouch(seekBar:SeekBar?) {
-     draggingProgress=false
-     try { if(video.duration>0) video.seekTo(video.duration*progress/1000) } catch (_:Exception) {}
-     showVideoControls()
-    }
-    override fun onProgressChanged(seekBar:SeekBar?,progress:Int,fromUser:Boolean) {}
-   })
-  }
-  videoControls.addView(videoControlProgress,LinearLayout.LayoutParams(-1,dp(32)))
-  val videoControlRow=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER }
-  fun controlButton(label:String,action:()->Unit)=Button(this).apply {
-   text=label; textSize=14f; setTextColor(Color.WHITE)
-   setBackgroundColor(Color.TRANSPARENT); setOnClickListener { action(); showVideoControls() }
-  }
-  videoControlRow.addView(controlButton("上一项") { previous() },LinearLayout.LayoutParams(0,dp(48),1f))
-  videoControlPlay=controlButton("暂停") { togglePlayback(); videoControlPlay.text=if(video.isPlaying) "暂停" else "播放" }
-  videoControlRow.addView(videoControlPlay,LinearLayout.LayoutParams(0,dp(48),1f))
-  videoControlRow.addView(controlButton("下一项") { advance() },LinearLayout.LayoutParams(0,dp(48),1f))
-  videoControlRow.addView(controlButton("音量 −") { (getSystemService(Context.AUDIO_SERVICE) as AudioManager).adjustVolume(AudioManager.ADJUST_LOWER,AudioManager.FLAG_SHOW_UI) },LinearLayout.LayoutParams(0,dp(48),1f))
-  videoControlRow.addView(controlButton("音量 +") { (getSystemService(Context.AUDIO_SERVICE) as AudioManager).adjustVolume(AudioManager.ADJUST_RAISE,AudioManager.FLAG_SHOW_UI) },LinearLayout.LayoutParams(0,dp(48),1f))
-  videoControls.addView(videoControlRow,LinearLayout.LayoutParams(-1,dp(48)))
-  video.setOnClickListener { showVideoControls() }
-  videoControls.setOnClickListener { showVideoControls() }
-  stagePanel.addView(videoControls,FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM))
+  idlePanel.addView(heroLinks,LinearLayout.LayoutParams(-1,dp(38)))
+  stagePanel.addView(video,FrameLayout.LayoutParams(-1,-1))
   stagePanel.addView(image,FrameLayout.LayoutParams(-1,-1))
   stagePanel.addView(idlePanel,FrameLayout.LayoutParams(-1,-1))
-  usbRemovedOverlay=TextView(this).apply {
-   text="U盘已拔出"
-   textSize=26f
-   setTextColor(Color.WHITE)
-   gravity=Gravity.CENTER
-   setTypeface(Typeface.DEFAULT,Typeface.BOLD)
-   setPadding(dp(30),dp(16),dp(30),dp(16))
-   background=rounded(Color.argb(210,20,35,50),14)
-   visibility=View.GONE
-   isClickable=false
-  }
-  stagePanel.addView(usbRemovedOverlay,FrameLayout.LayoutParams(-2,-2,Gravity.CENTER))
-  hiddenMenuHotspot=View(this).apply {
-   alpha=0.01f
-   isClickable=true
-   isFocusable=false
-   contentDescription="返回主菜单"
-   setBackgroundColor(Color.TRANSPARENT)
-   visibility=View.GONE
-   setOnClickListener { returnToMainMenu() }
-  }
-  stagePanel.addView(hiddenMenuHotspot,FrameLayout.LayoutParams(dp(110),dp(90),Gravity.BOTTOM or Gravity.RIGHT).apply {
-   rightMargin=dp(12)
-   bottomMargin=dp(10)
+  videoControls=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(dp(18),dp(10),dp(18),dp(10)); background=rounded(Color.argb(220,5,25,75),14); visibility=View.GONE; isClickable=true }
+  videoControlProgress=SeekBar(this).apply { max=1000 }
+  videoControlProgress.setOnSeekBarChangeListener(object:SeekBar.OnSeekBarChangeListener {
+   override fun onStartTrackingTouch(seekBar:SeekBar?) { draggingProgress=true }
+   override fun onStopTrackingTouch(seekBar:SeekBar?) { draggingProgress=false; try { if(video.duration>0) video.seekTo(video.duration*videoControlProgress.progress/1000) } catch (_:Exception) {}; showVideoControls() }
+   override fun onProgressChanged(seekBar:SeekBar?,progress:Int,fromUser:Boolean) {}
   })
-  rootPanel.addView(stagePanel,LinearLayout.LayoutParams(-1,0,1f))
+  videoControls.addView(videoControlProgress,LinearLayout.LayoutParams(-1,dp(30)))
+  val vc=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER }
+  fun vbtn(t:String,fn:()->Unit)=Button(this).apply { text=t; textSize=14f; setTextColor(white); setBackgroundColor(Color.TRANSPARENT); setOnClickListener { fn(); showVideoControls() } }
+  vc.addView(vbtn("上一项"){previous()},LinearLayout.LayoutParams(0,dp(44),1f))
+  videoControlPlay=vbtn("暂停"){togglePlayback(); videoControlPlay.text=if(video.isPlaying) "暂停" else "播放"}
+  vc.addView(videoControlPlay,LinearLayout.LayoutParams(0,dp(44),1f))
+  vc.addView(vbtn("下一项"){advance()},LinearLayout.LayoutParams(0,dp(44),1f))
+  videoControls.addView(vc)
+  video.setOnClickListener { showVideoControls() }
+  stagePanel.addView(videoControls,FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM))
+  hiddenMenuHotspot=View(this).apply { alpha=0.01f; isClickable=true; contentDescription="返回主菜单"; visibility=View.GONE; setOnClickListener { returnToMainMenu() } }
+  stagePanel.addView(hiddenMenuHotspot,FrameLayout.LayoutParams(dp(90),dp(70),Gravity.BOTTOM or Gravity.RIGHT))
 
-  buttons=LinearLayout(this).apply {
-   orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER
-   setPadding(0,dp(10),0,dp(8))
-  }
-  buttons.addView(makeModernTile("重新扫描U盘","检测并更新媒体",orange) {
+  rootPanel.addView(stagePanel,LinearLayout.LayoutParams(-1,0,1f).apply { bottomMargin=dp(10) })
+  categoryButtons=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER; setPadding(0,dp(3),0,dp(5)) }
+  categoryButtons.addView(actionTile("视频播放","▶",true){startCategory("video")},LinearLayout.LayoutParams(0,dp(78),1f).apply { marginEnd=dp(8) })
+  categoryButtons.addView(actionTile("图片浏览","▧",false){startCategory("image")},LinearLayout.LayoutParams(0,dp(78),1f).apply { marginStart=dp(4); marginEnd=dp(4) })
+  categoryButtons.addView(actionTile("播放设置","⚙",false){showPlaybackSettings()},LinearLayout.LayoutParams(0,dp(78),1f).apply { marginStart=dp(8) })
+  rootPanel.addView(categoryButtons,LinearLayout.LayoutParams(-1,dp(86)))
+  buttons=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER; setPadding(0,dp(2),0,dp(2)) }
+  buttons.addView(actionTile("重新扫描U盘","⟳",false) {
    val mounted=findMountedUsbRoot()
    if(mounted!=null) scheduleUsbCopy(mounted) else savedUri()?.let { scheduleUsbCopy(it) } ?: setStatus("请重新插入U盘",false)
-  },LinearLayout.LayoutParams(dp(170),dp(76)).apply { marginEnd=dp(12) })
-  buttons.addView(makeModernTile("退出程序","关闭播放器",Color.rgb(170,55,55)) {
-   AlertDialog.Builder(this)
-    .setTitle("退出播放器")
-    .setMessage("确定要退出U盘多媒体播放器吗？")
-    .setNegativeButton("取消",null)
-    .setPositiveButton("退出") { _,_ ->
-     handler.removeCallbacks(usbPoll)
-     handler.removeCallbacks(next)
-     try { video.stopPlayback() } catch (_:Exception) {}
-     finishAffinity()
-    }
-    .show()
-  },LinearLayout.LayoutParams(dp(170),dp(76)))
-  categoryButtons=LinearLayout(this).apply {
-   orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER
-   setPadding(dp(4),dp(12),dp(4),dp(12))
-  }
-  categoryButtons.addView(makeModernTile("视频播放","播放本地视频",blueLight) { startCategory("video") },LinearLayout.LayoutParams(0,dp(112),1f).apply { marginEnd=dp(4) })
-  categoryButtons.addView(makeModernTile("图片浏览","浏览媒体图片",blueLight) { startCategory("image") },LinearLayout.LayoutParams(0,dp(112),1f).apply { marginStart=dp(4); marginEnd=dp(4) })
-  categoryButtons.addView(makeModernTile("播放设置","播放器选项",orange) { showPlaybackSettings() },LinearLayout.LayoutParams(0,dp(112),1f).apply { marginStart=dp(4) })
-  rootPanel.addView(categoryButtons,LinearLayout.LayoutParams(-1,dp(132)))
-  rootPanel.addView(buttons,LinearLayout.LayoutParams(-1,dp(82)))
+  },LinearLayout.LayoutParams(0,dp(62),1f).apply { marginStart=dp(170); marginEnd=dp(8) })
+  buttons.addView(actionTile("退出程序","⏻",false) {
+   AlertDialog.Builder(this).setTitle("退出播放器").setMessage("确定要退出U盘多媒体播放器吗？").setNegativeButton("取消",null).setPositiveButton("退出") { _,_ -> handler.removeCallbacks(usbPoll); handler.removeCallbacks(next); try { video.stopPlayback() } catch (_:Exception) {}; finishAffinity() }.show()
+  },LinearLayout.LayoutParams(0,dp(62),1f).apply { marginStart=dp(8); marginEnd=dp(170) })
+  rootPanel.addView(buttons,LinearLayout.LayoutParams(-1,dp(66)))
   setContentView(rootPanel)
   handler.removeCallbacks(progressUpdater)
   handler.post(progressUpdater)
  }
-
  private fun showCurrentMediaInfo() {
   val f=activeItems.getOrNull(index)
   if(f==null) {
