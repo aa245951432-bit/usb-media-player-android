@@ -171,12 +171,12 @@ class MainActivity: Activity() {
  private fun buildChineseUi() {
   rootPanel=LinearLayout(this).apply {
    orientation=LinearLayout.VERTICAL
-   setBackgroundColor(Color.rgb(5,15,29))
+   background=GradientDrawable(GradientDrawable.Orientation.TL_BR,intArrayOf(Color.rgb(235,244,255),Color.rgb(221,232,255),Color.rgb(239,232,255)))
    setPadding(dp(12),dp(10),dp(12),dp(10))
   }
   headerPanel=LinearLayout(this).apply {
    orientation=LinearLayout.VERTICAL
-   background=rounded(blue,12); setPadding(dp(16),dp(10),dp(16),dp(10))
+   background=GradientDrawable(GradientDrawable.Orientation.TL_BR,intArrayOf(Color.rgb(39,91,165),Color.rgb(83,91,184),Color.rgb(125,104,196))).apply { cornerRadius=dp(18).toFloat(); setStroke(dp(1),Color.argb(180,255,255,255)) }; setPadding(dp(18),dp(10),dp(18),dp(10))
   }
   headerPanel.addView(label("U盘多媒体播放器",24f,Color.WHITE,true))
   headerPanel.addView(label("本地播放  ·  U盘自动更新",13f,Color.rgb(205,226,244)))
@@ -185,19 +185,19 @@ class MainActivity: Activity() {
 
   statusPanel=LinearLayout(this).apply {
    orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER_VERTICAL
-   background=rounded(Color.rgb(14,35,59),10)
+   background=GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,intArrayOf(Color.rgb(255,255,255),Color.rgb(239,246,255))).apply { cornerRadius=dp(14).toFloat(); setStroke(dp(1),Color.rgb(190,211,242)); setShadowLayer(dp(5).toFloat(),0f,dp(2).toFloat(),Color.argb(35,45,75,120)) }
    setPadding(dp(12),dp(7),dp(12),dp(7))
   }
-  statusDot=label("●",17f,orange,true)
+  statusDot=label("●",17f,Color.rgb(34,143,220),true)
   statusPanel.addView(statusDot)
-  info=label("请插入U盘",15f,Color.WHITE,true)
+  info=label("请插入U盘",15f,Color.rgb(35,62,100),true)
   statusPanel.addView(info,LinearLayout.LayoutParams(0,-2,1f))
-  count=label("视频 0 个  图片 0 张",12f,Color.rgb(205,226,244))
+  count=label("视频 0 个  图片 0 张",13f,Color.rgb(48,83,130),true)
   statusPanel.addView(count)
   rootPanel.addView(statusPanel,LinearLayout.LayoutParams(-1,dp(54)))
 
   stagePanel=FrameLayout(this).apply {
-   background=rounded(Color.rgb(2,8,17),12)
+   background=GradientDrawable(GradientDrawable.Orientation.TL_BR,intArrayOf(Color.rgb(226,238,255),Color.rgb(237,231,255))).apply { cornerRadius=dp(18).toFloat(); setStroke(dp(1),Color.rgb(194,211,243)) }
   }
   image=ImageView(this).apply { scaleType=ImageView.ScaleType.CENTER_CROP; visibility=View.GONE }
   video=CropVideoView(this).apply {
@@ -208,12 +208,12 @@ class MainActivity: Activity() {
    orientation=LinearLayout.VERTICAL
    gravity=Gravity.CENTER
    setPadding(dp(8),dp(8),dp(8),dp(8))
-   background=GradientDrawable(GradientDrawable.Orientation.TL_BR,intArrayOf(Color.rgb(20,82,166),Color.rgb(37,65,150),Color.rgb(104,70,180))).apply { cornerRadius=dp(18).toFloat(); setStroke(dp(1),Color.argb(170,210,235,255)) }
+   background=GradientDrawable(GradientDrawable.Orientation.TL_BR,intArrayOf(Color.rgb(93,155,224),Color.rgb(120,133,215),Color.rgb(177,151,225))).apply { cornerRadius=dp(18).toFloat(); setStroke(dp(1),Color.argb(210,255,255,255)) }
   }
   val dashboard=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER; weightSum=10f }
   val previewPanel=LinearLayout(this).apply {
    orientation=LinearLayout.VERTICAL; gravity=Gravity.CENTER
-   background=GradientDrawable(GradientDrawable.Orientation.TL_BR,intArrayOf(Color.rgb(23,117,207),Color.rgb(61,92,193),Color.rgb(121,83,190))).apply { cornerRadius=dp(14).toFloat(); setStroke(dp(1),Color.argb(190,220,245,255)) }
+   background=GradientDrawable(GradientDrawable.Orientation.TL_BR,intArrayOf(Color.rgb(112,183,239),Color.rgb(133,145,224),Color.rgb(187,159,232))).apply { cornerRadius=dp(16).toFloat(); setStroke(dp(1),Color.argb(220,255,255,255)) }
    setPadding(dp(10),dp(10),dp(10),dp(10))
   }
   previewPanel.addView(TextView(this).apply { text="▶"; textSize=48f; gravity=Gravity.CENTER; setTextColor(Color.WHITE) },LinearLayout.LayoutParams(-1,0,1f))
@@ -222,7 +222,7 @@ class MainActivity: Activity() {
   dashboard.addView(previewPanel,LinearLayout.LayoutParams(0,-1,4.6f).apply { marginEnd=dp(8) })
   val detailPanel=LinearLayout(this).apply {
    orientation=LinearLayout.VERTICAL
-   background=GradientDrawable(GradientDrawable.Orientation.TL_BR,intArrayOf(Color.argb(225,28,77,151),Color.argb(225,53,64,139))).apply { cornerRadius=dp(14).toFloat(); setStroke(dp(1),Color.argb(180,210,235,255)) }
+   background=GradientDrawable(GradientDrawable.Orientation.TL_BR,intArrayOf(Color.argb(238,255,255,255),Color.argb(232,235,242,255))).apply { cornerRadius=dp(16).toFloat(); setStroke(dp(1),Color.rgb(196,211,240)) }
    setPadding(dp(10),dp(8),dp(10),dp(8))
   }
   val tabRow=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL }
@@ -230,11 +230,11 @@ class MainActivity: Activity() {
   tabRow.addView(makeButton("播放列表",Color.rgb(38,91,166)) { showMediaPlaylist() },LinearLayout.LayoutParams(0,dp(42),1f).apply { marginEnd=dp(4) })
   tabRow.addView(makeButton("图片缩略图",Color.rgb(38,91,166)) { showImageThumbnails() },LinearLayout.LayoutParams(0,dp(42),1f))
   detailPanel.addView(tabRow)
-  currentMediaLabel=label("当前没有播放媒体",16f,Color.WHITE,true)
+  currentMediaLabel=label("当前没有播放媒体",16f,Color.rgb(38,67,112),true)
   detailPanel.addView(currentMediaLabel,LinearLayout.LayoutParams(-1,dp(48)))
-  mediaDetailLabel=label("视频和图片将显示在这里",13f,Color.rgb(220,236,255))
+  mediaDetailLabel=label("视频和图片将显示在这里",13f,Color.rgb(72,96,137))
   detailPanel.addView(mediaDetailLabel,LinearLayout.LayoutParams(-1,0,1f))
-  progressLabel=label("播放进度  00:00 / 00:00",12f,Color.WHITE)
+  progressLabel=label("播放进度  00:00 / 00:00",12f,Color.rgb(48,75,120),true)
   detailPanel.addView(progressLabel)
   playbackProgress=SeekBar(this).apply {
    max=1000
