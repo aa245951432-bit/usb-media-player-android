@@ -210,6 +210,19 @@ class MainActivity: Activity() {
    isClickable=false
   }
   stagePanel.addView(usbRemovedOverlay,FrameLayout.LayoutParams(-2,-2,Gravity.CENTER))
+  hiddenMenuHotspot=View(this).apply {
+   alpha=0.01f
+   isClickable=true
+   isFocusable=false
+   contentDescription="返回主菜单"
+   setBackgroundColor(Color.TRANSPARENT)
+   visibility=View.GONE
+   setOnClickListener { returnToMainMenu() }
+  }
+  stagePanel.addView(hiddenMenuHotspot,FrameLayout.LayoutParams(dp(110),dp(90),Gravity.BOTTOM or Gravity.RIGHT).apply {
+   rightMargin=dp(12)
+   bottomMargin=dp(10)
+  })
   rootPanel.addView(stagePanel,LinearLayout.LayoutParams(-1,0,1f))
 
   buttons=LinearLayout(this).apply {
