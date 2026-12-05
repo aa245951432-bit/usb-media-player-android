@@ -15,6 +15,7 @@ import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.media.MediaPlayer
+import android.media.AudioManager
 import android.os.Bundle
 import android.os.Handler
 import android.os.Environment
@@ -70,6 +71,10 @@ class MainActivity: Activity() {
  private lateinit var statusPanel:LinearLayout
  private lateinit var stagePanel:FrameLayout
  private lateinit var hiddenMenuHotspot:View
+ private lateinit var videoControls:LinearLayout
+ private lateinit var videoControlProgress:SeekBar
+ private lateinit var videoControlPlay:Button
+ private val hideVideoControls=Runnable { if(::videoControls.isInitialized && video.visibility==View.VISIBLE) videoControls.visibility=View.GONE }
  private lateinit var usbRemovedOverlay:TextView
  private val hideUsbRemoved=Runnable { if(::usbRemovedOverlay.isInitialized) usbRemovedOverlay.visibility=View.GONE }
  private lateinit var idlePanel:LinearLayout
@@ -294,6 +299,41 @@ class MainActivity: Activity() {
   dashboard.addView(detailPanel,LinearLayout.LayoutParams(-1,0,4.6f).apply { marginTop=dp(6) })
   idlePanel.addView(dashboard,LinearLayout.LayoutParams(-1,-1))
   stagePanel.addView(video,FrameLayout.LayoutParams(-1,-1,Gravity.CENTER).apply { gravity=Gravity.CENTER })
+  videoControls=LinearLayout(this).apply {
+   orientation=LinearLayout.VERTICAL
+   setPadding(dp(18),dp(10),dp(18),dp(10))
+   background=GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,intArrayOf(Color.argb(0,8,18,35),Color.argb(225,8,18,35))).apply { cornerRadius=dp(14).toFloat() }
+   visibility=View.GONE
+   isClickable=true
+  }
+  videoControlProgress=SeekBar(this).apply {
+   max=1000
+   setOnSeekBarChangeListener(object:SeekBar.OnSeekBarChangeListener {
+    override fun onStartTrackingTouch(seekBar:SeekBar?) { draggingProgress=true }
+    override fun onStopTrackingTouch(seekBar:SeekBar?) {
+     draggingProgress=false
+     try { if(video.duration>0) video.seekTo(video.duration*progress/1000) } catch (_:Exception) {}
+     showVideoControls()
+    }
+    override fun onProgressChanged(seekBar:SeekBar?,progress:Int,fromUser:Boolean) {}
+   })
+  }
+  videoControls.addView(videoControlProgress,LinearLayout.LayoutParams(-1,dp(32)))
+  val videoControlRow=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER }
+  fun controlButton(label:String,action:()->Unit)=Button(this).apply {
+   text=label; textSize=14f; setTextColor(Color.WHITE)
+   setBackgroundColor(Color.TRANSPARENT); setOnClickListener { action(); showVideoControls() }
+  }
+  videoControlRow.addView(controlButton("上一项") { previous() },LinearLayout.LayoutParams(0,dp(48),1f))
+  videoControlPlay=controlButton("暂停") { togglePlayback(); videoControlPlay.text=if(video.isPlaying) "暂停" else "播放" }
+  videoControlRow.addView(videoControlPlay,LinearLayout.LayoutParams(0,dp(48),1f))
+  videoControlRow.addView(controlButton("下一项") { advance() },LinearLayout.LayoutParams(0,dp(48),1f))
+  videoControlRow.addView(controlButton("音量 −") { (getSystemService(Context.AUDIO_SERVICE) as AudioManager).adjustVolume(AudioManager.ADJUST_LOWER,AudioManager.FLAG_SHOW_UI) },LinearLayout.LayoutParams(0,dp(48),1f))
+  videoControlRow.addView(controlButton("音量 +") { (getSystemService(Context.AUDIO_SERVICE) as AudioManager).adjustVolume(AudioManager.ADJUST_RAISE,AudioManager.FLAG_SHOW_UI) },LinearLayout.LayoutParams(0,dp(48),1f))
+  videoControls.addView(videoControlRow,LinearLayout.LayoutParams(-1,dp(48)))
+  video.setOnClickListener { if(videoControls.visibility==View.VISIBLE) { handler.removeCallbacks(hideVideoControls); videoControls.visibility=View.GONE } else showVideoControls() }
+  videoControls.setOnClickListener { showVideoControls() }
+  stagePanel.addView(videoControls,FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM))
   stagePanel.addView(image,FrameLayout.LayoutParams(-1,-1))
   stagePanel.addView(idlePanel,FrameLayout.LayoutParams(-1,-1))
   usbRemovedOverlay=TextView(this).apply {
@@ -729,9 +769,16 @@ class MainActivity: Activity() {
   return CopyStats(videos,images)
  }
 
+ private fun showVideoControls() {
+  if(!::videoControls.isInitialized || video.visibility!=View.VISIBLE) return
+  videoControls.visibility=View.VISIBLE
+  handler.removeCallbacks(hideVideoControls)
+  handler.postDelayed(hideVideoControls,4000)
+ }
  private fun setPlaybackMode(playing:Boolean) {
   if(playing) {
    hiddenMenuHotspot.visibility=View.VISIBLE
+   videoControls.visibility=View.GONE
    idlePanel.visibility=View.GONE
    headerPanel.visibility=View.GONE
    statusPanel.visibility=View.GONE
@@ -745,6 +792,8 @@ class MainActivity: Activity() {
    stagePanel.layoutParams=lp
   } else {
    hiddenMenuHotspot.visibility=View.GONE
+   handler.removeCallbacks(hideVideoControls)
+   videoControls.visibility=View.GONE
    idlePanel.visibility=View.VISIBLE
    headerPanel.visibility=View.VISIBLE
    statusPanel.visibility=View.VISIBLE
@@ -837,6 +886,7 @@ class MainActivity: Activity() {
   pendingUsbRoot=null
   pendingUsbUri=null
   handler.removeCallbacks(progressUpdater)
+  handler.removeCallbacks(hideVideoControls)
   worker.shutdown()
   detectionWorker.shutdown()
   super.onDestroy()
