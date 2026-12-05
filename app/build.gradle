@@ -1,7 +1,21 @@
 plugins { id 'com.android.application'; id 'org.jetbrains.kotlin.android' }
 android {
  namespace 'com.example.usbmediaplayer'
+ signingConfigs {
+  release {
+   storeFile file("release-key.jks")
+   storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
+   keyAlias System.getenv("ANDROID_KEY_ALIAS")
+   keyPassword System.getenv("ANDROID_KEY_PASSWORD")
+  }
+ }
  compileSdk 34
+ buildTypes {
+  release {
+   signingConfig signingConfigs.release
+   minifyEnabled false
+  }
+ }
  defaultConfig {
   applicationId 'com.example.usbmediaplayer'
   minSdk 23
