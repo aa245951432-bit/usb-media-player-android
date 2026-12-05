@@ -107,7 +107,7 @@ class MainActivity: Activity() {
    }
   }
  }
- private val usbPoll=object:Runnable { override fun run() { detectUsbByMountedPathAsync(); handler.postDelayed(this,5000) } }
+ private val usbPoll=object:Runnable { override fun run() { if(pendingUsbRoot==null && !copying) detectUsbByMountedPathAsync(); handler.postDelayed(this,30000) } }
  private val next=Runnable { advance() }
  private val blue=Color.rgb(16,43,76)
  private val blueLight=Color.rgb(25,79,132)
@@ -123,7 +123,7 @@ class MainActivity: Activity() {
        catch(e:Exception) { android.util.Log.e("UsbPlayer","USB mount detection failed",e); setStatus("U盘检测失败，请点击重新扫描",false) }
       },1200)
      }
-     Intent.ACTION_MEDIA_EJECT, Intent.ACTION_MEDIA_UNMOUNTED -> showUsbRemovedMessage()
+     Intent.ACTION_MEDIA_EJECT, Intent.ACTION_MEDIA_UNMOUNTED -> {\n      handler.removeCallbacks(autoCopyCountdown)\n      pendingUsbRoot=null\n      lastUsbPath=null\n      getSharedPreferences("usb",0).edit().remove("lastCopiedUsbPath").apply()\n      showUsbRemovedMessage()\n     }
     }
    } catch(e:Exception) {
     android.util.Log.e("UsbPlayer","USB broadcast handling failed",e)
