@@ -451,18 +451,21 @@ class MainActivity: Activity() {
   if(!source.isDirectory) error("U盘根目录不可读取")
   if(!target.exists() && !target.mkdirs()) error("无法创建媒体目录")
   val mediaExt=setOf("mp4","m4v","3gp","webm","mkv","avi","mov","jpg","jpeg","png","bmp","gif","webp")
+  val videoExt=setOf("mp4","m4v","3gp","webm","mkv","avi","mov")
   val children=source.listFiles() ?: error("无法列出U盘根目录，请检查访问权限")
-  var count=0
+  var videos=0
+  var images=0
   for(file in children) {
-   if(!file.isFile || file.extension.toLowerCase() !in mediaExt) continue
+   val ext=file.extension.toLowerCase()
+   if(!file.isFile || ext !in mediaExt) continue
    val canonical=try { file.canonicalFile } catch (_:Exception) { continue }
    if(canonical.parentFile?.canonicalFile != usbRoot.canonicalFile) continue
    val out=File(target,file.name)
    file.inputStream().buffered().use { input -> FileOutputStream(out).buffered().use { output -> input.copyTo(output) } }
    if(file.lastModified()>0) out.setLastModified(file.lastModified())
-   count++
+   if(ext in videoExt) videos++ else images++
   }
-  return count
+  return CopyStats(videos,images)
  }
 
  private fun savedUri()=getSharedPreferences("usb",0).getString("tree",null)?.let { Uri.parse(it) }
@@ -510,20 +513,23 @@ class MainActivity: Activity() {
    } }
   }
  }
- private fun copyTree(src:DocumentFile,dst:File):Int {
-  var n=0
+ private fun copyTree(src:DocumentFile,dst:File):CopyStats {
+  var videos=0
+  var images=0
   val mediaExt=setOf("mp4","m4v","3gp","webm","mkv","avi","mov","jpg","jpeg","png","bmp","gif","webp")
+  val videoExt=setOf("mp4","m4v","3gp","webm","mkv","avi","mov")
   for(f in src.listFiles()) {
    if(f.isDirectory || !f.isFile) continue
    val name=(f.name ?: "未命名文件").replace("/","_").replace("\\","_")
-   if(name.substringAfterLast('.', "").toLowerCase() !in mediaExt) continue
+   val ext=name.substringAfterLast('.', "").toLowerCase()
+   if(ext !in mediaExt) continue
    val out=File(dst,name)
    val input=contentResolver.openInputStream(f.uri) ?: error("无法读取媒体文件："+name)
    input.use { stream -> FileOutputStream(out).use { stream.copyTo(it) } }
    if(f.lastModified()>0) out.setLastModified(f.lastModified())
-   n++
+   if(ext in videoExt) videos++ else images++
   }
-  return n
+  return CopyStats(videos,images)
  }
 
  private fun setPlaybackMode(playing:Boolean) {
