@@ -20,8 +20,8 @@ android {
   applicationId 'com.example.usbmediaplayer'
   minSdk 23
   targetSdk 28
-  versionCode 204
-  versionName '1.204' // Full-screen stage and continuous playback fixes
+  versionCode 205
+  versionName '1.205' // Event-driven USB insertion detection
  }
  compileOptions {
   sourceCompatibility JavaVersion.VERSION_17
