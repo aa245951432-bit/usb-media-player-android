@@ -739,6 +739,7 @@ class MainActivity: Activity() {
   if(file.extension.equals("gif",true)) {
    try {
     image.setImageURI(Uri.fromFile(file))
+    if(image.drawable==null) throw IllegalArgumentException("Android could not decode this GIF image")
     consecutivePlaybackErrors=0
     scheduleImageAdvance(generation)
    } catch(t:Throwable) {
