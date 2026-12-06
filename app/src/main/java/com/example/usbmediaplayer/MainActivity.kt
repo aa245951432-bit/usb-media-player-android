@@ -744,8 +744,7 @@ class MainActivity: Activity() {
     scheduleImageAdvance(generation)
    } catch(t:Throwable) {
     android.util.Log.e("UsbPlayer","GIF display failed: ${file.name}",t)
-    reportMediaPlaybackFailure(file,"图片","GIF 图片无法解码")
-    advance(generation,true)
+    scheduleMediaPlaybackFailure(file,"图片","GIF 图片无法解码",generation)
    }
    return
   }
@@ -760,8 +759,7 @@ class MainActivity: Activity() {
     }
     if(decoded==null) {
      android.util.Log.e("UsbPlayer","Image decode failed: ${file.name}",failure)
-     reportMediaPlaybackFailure(file,"图片","图片格式不支持或文件已损坏")
-     advance(generation,true)
+     scheduleMediaPlaybackFailure(file,"图片","图片格式不支持或文件已损坏",generation)
      return@post
     }
     val old=currentImageBitmap
@@ -1863,8 +1861,7 @@ class MainActivity: Activity() {
      val unsupported=what==MediaPlayer.MEDIA_ERROR_UNSUPPORTED || what==MediaPlayer.MEDIA_ERROR_MALFORMED
      val hint=if(unsupported) "视频格式或编码不受支持" else "视频解码或读取失败"
      android.util.Log.e("UsbPlayer","Video playback error: ${f.name}, what=$what extra=$extra, hint=$hint")
-     reportMediaPlaybackFailure(f,"视频",hint+"（错误码 $what/$extra）")
-     advance(generation,true)
+     scheduleMediaPlaybackFailure(f,"视频",hint+"（错误码 $what/$extra）",generation)
     }
     true
    }
@@ -1884,15 +1881,21 @@ class MainActivity: Activity() {
     video.setVideoPath(f.absolutePath)
    } catch(e:Exception) {
     android.util.Log.e("UsbPlayer","Unable to open video: ${f.name}",e)
-    reportMediaPlaybackFailure(f,"视频","视频文件无法打开，可能格式不支持或文件已损坏")
-    advance(generation,true)
+    scheduleMediaPlaybackFailure(f,"视频","视频文件无法打开，可能格式不支持或文件已损坏",generation)
    }
   }
  }
- private fun reportMediaPlaybackFailure(file:File,mediaType:String,reason:String) {
-  val message=mediaType+"播放失败："+reason+"，已跳过文件「"+file.name+"」"
+ private fun scheduleMediaPlaybackFailure(file:File,mediaType:String,reason:String,generation:Int) {
+  val message=mediaType+"暂不支持或无法播放："+reason+"；3秒后自动跳过「"+file.name+"」"
   android.util.Log.w("UsbPlayer",message)
   setStatus(message,false)
+  handler.postDelayed({
+   // Skip only if the failed item is still the current item; user navigation
+   // or a newer playback request invalidates this delayed action.
+   if(generation==playbackGeneration && activeItems.isNotEmpty()) {
+    advance(generation,true)
+   }
+  },3000L)
  }
 
  private fun advance(expectedGeneration:Int?=null,failed:Boolean=false) {
