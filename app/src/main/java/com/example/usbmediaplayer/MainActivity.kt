@@ -1591,33 +1591,37 @@ class MainActivity: Activity() {
 
   val presetDurations=listOf("5秒" to 5000L,"10秒" to 10000L,"15秒" to 15000L,"30秒" to 30000L,"60秒" to 60000L)
   var selectedDurationMs=if(presetDurations.any { it.second==currentImageDuration }) currentImageDuration else -1L
-  val customSeconds=EditText(this).apply {
-   inputType=android.text.InputType.TYPE_CLASS_NUMBER
-   setSingleLine(true)
-   textSize=16f
-   setTextColor(navy)
-   setHintTextColor(mutedNavy)
-   hint="输入秒数"
-   setText(((currentImageDuration+999L)/1000L).toString())
-   gravity=Gravity.CENTER_VERTICAL
-   setPadding(dp(12),0,dp(10),0)
-   background=GradientDrawable().apply {
-    setColor(Color.rgb(248,251,255))
-    cornerRadius=dp(10).toFloat()
-    setStroke(dp(1),Color.rgb(150,180,225))
-   }
-  }
+  var customMinutes=((currentImageDuration+59999L)/60000L).toInt().coerceIn(1,60)
   val durationChoices=makeChoiceGroup(presetDurations,selectedDurationMs) {
    selectedDurationMs=it
   }
-  customSeconds.addTextChangedListener(object:android.text.TextWatcher {
-   override fun beforeTextChanged(s:CharSequence?,start:Int,count:Int,after:Int) {}
-   override fun onTextChanged(s:CharSequence?,start:Int,before:Int,count:Int) {
+  val minuteTens=textView((customMinutes/10).toString(),17f,navy,true).apply {
+   gravity=Gravity.CENTER
+   background=roundedBackground(false,7)
+  }
+  val minuteOnes=textView((customMinutes%10).toString(),17f,navy,true).apply {
+   gravity=Gravity.CENTER
+   background=roundedBackground(false,7)
+  }
+  fun updateCustomMinuteDisplay() {
+   minuteTens.text=(customMinutes/10).toString()
+   minuteOnes.text=(customMinutes%10).toString()
+  }
+  fun minuteAdjustButton(symbol:String,change:Int)=textView(symbol,22f,navy,true).apply {
+   gravity=Gravity.CENTER
+   background=roundedBackground(false,8)
+   isClickable=true
+   isFocusable=true
+   contentDescription=if(change<0) "减少一分钟" else "增加一分钟"
+   setOnClickListener {
+    customMinutes=(customMinutes+change).coerceIn(1,60)
+    updateCustomMinuteDisplay()
     selectedDurationMs=-1L
     durationChoices.second(-1L)
    }
-   override fun afterTextChanged(s:android.text.Editable?) {}
-  })
+  }
+  val minuteMinus=minuteAdjustButton("−",-1)
+  val minutePlus=minuteAdjustButton("+",1)
   addSettingRow("图片播放设置","image",86) { right ->
    right.addView(durationChoices.first,LinearLayout.LayoutParams(-1,dp(36)))
    val customLine=LinearLayout(this).apply {
@@ -1626,8 +1630,17 @@ class MainActivity: Activity() {
     setPadding(0,dp(2),0,0)
    }
    customLine.addView(textView("自定义时间：",14f,navy,true),LinearLayout.LayoutParams(dp(112),dp(32)))
-   customLine.addView(customSeconds,LinearLayout.LayoutParams(dp(150),dp(32)))
-   customLine.addView(textView("  秒",14f,navy),LinearLayout.LayoutParams(dp(48),dp(32)))
+   customLine.addView(minuteMinus,LinearLayout.LayoutParams(dp(38),dp(30)).apply { marginEnd=dp(6) })
+   val digits=LinearLayout(this).apply {
+    orientation=LinearLayout.HORIZONTAL
+    gravity=Gravity.CENTER
+    addView(minuteTens,LinearLayout.LayoutParams(dp(27),dp(30)))
+    addView(View(this@MainActivity).apply { setBackgroundColor(Color.TRANSPARENT) },LinearLayout.LayoutParams(dp(4),dp(1)))
+    addView(minuteOnes,LinearLayout.LayoutParams(dp(27),dp(30)))
+   }
+   customLine.addView(digits,LinearLayout.LayoutParams(dp(58),dp(30)))
+   customLine.addView(minutePlus,LinearLayout.LayoutParams(dp(38),dp(30)).apply { marginStart=dp(6); marginEnd=dp(8) })
+   customLine.addView(textView("分钟（1–60）",13f,navy),LinearLayout.LayoutParams(dp(112),dp(32)))
    right.addView(customLine,LinearLayout.LayoutParams(-1,dp(38)))
   }
 
@@ -1696,13 +1709,7 @@ class MainActivity: Activity() {
   var dialog:AlertDialog?=null
   val saveButton=footerButton("保存设置",true) {
    val durationMs=if(selectedDurationMs==-1L) {
-    val seconds=customSeconds.text.toString().trim().toLongOrNull()
-    if(seconds==null || seconds<1L || seconds>86400L) {
-     customSeconds.error="请输入1到86400之间的秒数"
-     Toast.makeText(this,"自定义图片时间请输入1到86400秒",Toast.LENGTH_SHORT).show()
-     return@footerButton
-    }
-    seconds*1000L
+    customMinutes.toLong()*60000L
    } else selectedDurationMs
    val volume=(volumeSeek.progress*maxVolume/100f).toInt().coerceIn(0,maxVolume)
    val muted=muteSwitch.isChecked
@@ -1729,8 +1736,8 @@ class MainActivity: Activity() {
   val resetButton=footerButton("恢复默认",false) {
    contentChoices.second(0L)
    videoChoices.second(1L)
-   durationChoices.second(10000L)
-   customSeconds.setText("10")
+   customMinutes=1
+   updateCustomMinuteDisplay()
    durationChoices.second(10000L)
    volumeSeek.progress=70
    muteSwitch.isChecked=false
