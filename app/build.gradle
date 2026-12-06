@@ -20,8 +20,8 @@ android {
   applicationId 'com.example.usbmediaplayer'
   minSdk 23
   targetSdk 28
-  versionCode 207
-  versionName '1.207' // Restore cached media and protect previous copy
+  versionCode 208
+  versionName '1.208' // Android 6 video surface rendering compatibility
  }
  compileOptions {
   sourceCompatibility JavaVersion.VERSION_17
