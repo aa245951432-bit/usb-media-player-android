@@ -1339,7 +1339,11 @@ class MainActivity: Activity() {
   if(activeItems.isEmpty()) {
    playbackGeneration++
    cancelScheduledImageAdvance()
+   imagePaused=false
    try { video.stopPlayback() } catch (_:Exception) {}
+   video.visibility=View.GONE
+   image.visibility=View.GONE
+   clearCurrentImage()
    setPlaybackMode(false)
    setStatus(if(category=="video") "没有找到视频文件" else if(category=="image") "没有找到图片文件" else "没有可播放文件",false)
    return
