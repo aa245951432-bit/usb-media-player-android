@@ -355,10 +355,15 @@ class MainActivity: Activity() {
    background=GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,intArrayOf(Color.rgb(5,44,135),Color.rgb(12,77,181))).apply { cornerRadius=dp(17).toFloat(); setStroke(dp(2),Color.argb(210,255,255,255)) }
    setPadding(dp(18),dp(6),dp(18),dp(6))
   }
-  statusDot=label("●",22f,Color.rgb(0,255,115),true)
+  statusPanel.addView(android.widget.ImageView(this).apply {
+   setImageResource(R.drawable.ic_usb)
+   imageTintList=android.content.res.ColorStateList.valueOf(Color.rgb(205,239,255))
+   scaleType=android.widget.ImageView.ScaleType.FIT_CENTER
+  },LinearLayout.LayoutParams(dp(24),dp(24)).apply { marginEnd=dp(9) })
+  statusDot=label("●",20f,Color.rgb(0,255,115),true)
   statusPanel.addView(statusDot)
   info=label("U盘未连接",19f,white,true)
-  statusPanel.addView(info,LinearLayout.LayoutParams(0,-2,1f).apply { marginStart=dp(12) })
+  statusPanel.addView(info,LinearLayout.LayoutParams(0,-2,1f).apply { marginStart=dp(9) })
   val mediaCounts=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER_VERTICAL }
   val videoCountGroup=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER_VERTICAL }
   videoCountGroup.addView(android.widget.ImageView(this).apply {
