@@ -397,6 +397,120 @@ class MainActivity: Activity() {
   }
  }
 
+ private fun showExitConfirmation() {
+  val dialog=AlertDialog.Builder(this).create()
+  val card=LinearLayout(this).apply {
+   orientation=LinearLayout.VERTICAL
+   gravity=Gravity.CENTER_HORIZONTAL
+   setPadding(dp(28),dp(24),dp(28),dp(24))
+   background=GradientDrawable(GradientDrawable.Orientation.TL_BR,
+    intArrayOf(Color.rgb(22,57,112),Color.rgb(12,35,78))).apply {
+     cornerRadius=dp(24).toFloat()
+     setStroke(dp(2),Color.argb(220,133,205,255))
+    }
+   elevation=dp(12).toFloat()
+  }
+
+  val heading=LinearLayout(this).apply {
+   orientation=LinearLayout.HORIZONTAL
+   gravity=Gravity.CENTER_VERTICAL
+  }
+  val powerIcon=TextView(this).apply {
+   text="⏻"
+   textSize=34f
+   setTextColor(Color.WHITE)
+   gravity=Gravity.CENTER
+   background=GradientDrawable(GradientDrawable.Orientation.TL_BR,
+    intArrayOf(Color.rgb(36,177,255),Color.rgb(25,91,218))).apply {
+     shape=GradientDrawable.OVAL
+     setStroke(dp(2),Color.argb(220,202,239,255))
+    }
+  }
+  heading.addView(powerIcon,LinearLayout.LayoutParams(dp(64),dp(64)).apply { marginEnd=dp(18) })
+
+  val titleColumn=LinearLayout(this).apply {
+   orientation=LinearLayout.VERTICAL
+   gravity=Gravity.CENTER_VERTICAL
+  }
+  titleColumn.addView(TextView(this).apply {
+   text="退出播放器"
+   textSize=25f
+   setTextColor(Color.WHITE)
+   setTypeface(Typeface.DEFAULT,Typeface.BOLD)
+   includeFontPadding=false
+  })
+  titleColumn.addView(TextView(this).apply {
+   text="U盘多媒体播放器"
+   textSize=15f
+   setTextColor(Color.rgb(184,216,250))
+   setPadding(0,dp(7),0,0)
+  })
+  heading.addView(titleColumn,LinearLayout.LayoutParams(0,-2,1f))
+  card.addView(heading,LinearLayout.LayoutParams(-1,dp(70)))
+
+  val message=TextView(this).apply {
+   text="确定要退出当前播放器吗？"
+   textSize=19f
+   setTextColor(Color.rgb(239,247,255))
+   gravity=Gravity.CENTER
+   setPadding(dp(8),dp(24),dp(8),dp(22))
+  }
+  card.addView(message,LinearLayout.LayoutParams(-1,-2))
+
+  val divider=View(this).apply {
+   setBackgroundColor(Color.argb(105,183,220,255))
+  }
+  card.addView(divider,LinearLayout.LayoutParams(-1,dp(1)))
+
+  val buttons=LinearLayout(this).apply {
+   orientation=LinearLayout.HORIZONTAL
+   gravity=Gravity.CENTER
+   setPadding(0,dp(22),0,0)
+  }
+  fun exitActionButton(text:String,primary:Boolean):TextView {
+   return TextView(this).apply {
+    this.text=text
+    textSize=19f
+    setTypeface(Typeface.DEFAULT,Typeface.BOLD)
+    setTextColor(Color.WHITE)
+    gravity=Gravity.CENTER
+    isClickable=true
+    isFocusable=true
+    background=GradientDrawable(GradientDrawable.Orientation.TL_BR,
+     if(primary) intArrayOf(Color.rgb(31,155,255),Color.rgb(31,91,218))
+     else intArrayOf(Color.argb(105,122,169,224),Color.argb(85,76,119,184))).apply {
+      cornerRadius=dp(14).toFloat()
+      setStroke(dp(1),if(primary) Color.rgb(169,225,255) else Color.argb(210,195,223,255))
+     }
+   }
+  }
+  val cancel=exitActionButton("取消",false).apply {
+   setOnClickListener { dialog.dismiss() }
+  }
+  val confirm=exitActionButton("退出",true).apply {
+   setOnClickListener {
+    dialog.dismiss()
+    handler.removeCallbacks(usbAttachRetry)
+    cancelScheduledImageAdvance()
+    try { video.stopPlayback() } catch(_:Exception) {}
+    finishAffinity()
+   }
+  }
+  buttons.addView(cancel,LinearLayout.LayoutParams(0,dp(58),1f).apply { marginEnd=dp(10) })
+  buttons.addView(confirm,LinearLayout.LayoutParams(0,dp(58),1f).apply { marginStart=dp(10) })
+  card.addView(buttons,LinearLayout.LayoutParams(-1,dp(80)))
+
+  dialog.setView(card)
+  dialog.setOnShowListener {
+   dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
+   dialog.window?.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+   dialog.window?.setDimAmount(0.48f)
+   val width=(resources.displayMetrics.widthPixels-dp(64)).coerceAtMost(dp(560))
+   dialog.window?.setLayout(width,WindowManager.LayoutParams.WRAP_CONTENT)
+  }
+  dialog.show()
+ }
+
  private fun dp(v:Int)= (v*resources.displayMetrics.density+0.5f).toInt()
  private fun rounded(color:Int, radius:Int=12):GradientDrawable=GradientDrawable().apply {
   setColor(color); cornerRadius=dp(radius).toFloat()
@@ -630,7 +744,7 @@ class MainActivity: Activity() {
    if(mounted!=null) scheduleUsbCopy(mounted) else savedUri()?.let { scheduleUsbCopy(it) } ?: setStatus("请重新插入U盘",false)
   },LinearLayout.LayoutParams(0,dp(62),1f).apply { marginStart=dp(140); marginEnd=dp(8) })
   buttons.addView(actionTile("退出程序","logout",false) {
-   AlertDialog.Builder(this).setTitle("退出播放器").setMessage("确定要退出U盘多媒体播放器吗？").setNegativeButton("取消",null).setPositiveButton("退出") { _,_ -> handler.removeCallbacks(usbAttachRetry); cancelScheduledImageAdvance(); try { video.stopPlayback() } catch (_:Exception) {}; finishAffinity() }.show()
+   showExitConfirmation()
   },LinearLayout.LayoutParams(0,dp(62),1f).apply { marginStart=dp(8); marginEnd=dp(140) })
   rootPanel.addView(buttons,LinearLayout.LayoutParams(-1,dp(66)))
   setContentView(rootPanel)
