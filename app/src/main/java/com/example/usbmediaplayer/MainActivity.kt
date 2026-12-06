@@ -1519,12 +1519,15 @@ class MainActivity: Activity() {
   header.addView(back,LinearLayout.LayoutParams(dp(52),dp(44)))
   val heading=textView("播放设置",25f,navy,true).apply { gravity=Gravity.CENTER }
   header.addView(heading,LinearLayout.LayoutParams(0,dp(48),1f))
-  val gear=textView("⚙",27f,navy,true).apply {
+  val versionBadge=textView("V"+getInstalledVersionName(),16f,navy,true).apply {
    gravity=Gravity.CENTER
    background=roundedBackground(false,12)
+   isClickable=true
+   isFocusable=true
+   contentDescription="当前版本 V"+getInstalledVersionName()+"，点击查看更新记录"
+   setOnClickListener { showVersionHistory() }
   }
-  gear.setOnClickListener { showVersionHistory() }
-  header.addView(gear,LinearLayout.LayoutParams(dp(52),dp(44)))
+  header.addView(versionBadge,LinearLayout.LayoutParams(dp(104),dp(44)))
   panel.addView(header,LinearLayout.LayoutParams(-1,dp(52)))
 
   val scroll=ScrollView(this).apply {
@@ -1596,15 +1599,6 @@ class MainActivity: Activity() {
    val selector:(Long)->Unit={value -> applyChoice(value)}
    selector(initial)
    return Pair(group,selector)
-  }
-
-  addSettingRow("当前版本","version",46) { right ->
-   val versionValue=textView("V"+getInstalledVersionName(),17f,navy,true).apply {
-    gravity=Gravity.CENTER_VERTICAL
-    isClickable=true
-    setOnClickListener { showVersionHistory() }
-   }
-   right.addView(versionValue,LinearLayout.LayoutParams(-1,dp(40)))
   }
 
   var selectedContentMode=currentContentMode.toLong()
