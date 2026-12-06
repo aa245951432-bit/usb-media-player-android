@@ -20,8 +20,8 @@ android {
   applicationId 'com.example.usbmediaplayer'
   minSdk 23
   targetSdk 28
-  versionCode 212
-  versionName '1.212' // Continuous ad playlist and memory-safe image rotation
+  versionCode 213
+  versionName '1.213' // Advertising player settings and mixed media playback
  }
  compileOptions {
   sourceCompatibility JavaVersion.VERSION_17

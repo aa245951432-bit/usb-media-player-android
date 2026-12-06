@@ -126,7 +126,6 @@ class MainActivity: Activity() {
  private var playlistRound=0
  private var currentImageBitmap:Bitmap?=null
  private var scheduledImageAdvance:Runnable?=null
- private val imageDurationMs=8000L
  private var consecutivePlaybackErrors=0
  private lateinit var rootPanel:LinearLayout
  private val items=mutableListOf<File>()
@@ -270,6 +269,7 @@ class MainActivity: Activity() {
   applyImmersiveMode()
   lastUsbPath=getSharedPreferences("usb",0).getString("lastCopiedUsbPath",null)
   buildChineseUi()
+  applySavedAudioSettings()
   applyImmersiveMode()
   if(android.os.Build.VERSION.SDK_INT>=23) {
    val missing=mutableListOf<String>()
@@ -505,9 +505,10 @@ class MainActivity: Activity() {
 
   rootPanel.addView(stagePanel,LinearLayout.LayoutParams(-1,0,1f).apply { bottomMargin=dp(10) })
   categoryButtons=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER; setPadding(0,dp(3),0,dp(5)) }
-  categoryButtons.addView(actionTile("视频播放","play",true){startCategory("video")},LinearLayout.LayoutParams(0,dp(78),1f).apply { marginEnd=dp(8) })
+  categoryButtons.addView(actionTile("视频播放","play",true){startCategory("video")},LinearLayout.LayoutParams(0,dp(78),1f).apply { marginEnd=dp(4) })
   categoryButtons.addView(actionTile("图片浏览","images",false){startCategory("image")},LinearLayout.LayoutParams(0,dp(78),1f).apply { marginStart=dp(4); marginEnd=dp(4) })
-  categoryButtons.addView(actionTile("播放设置","settings",false){showPlaybackSettings()},LinearLayout.LayoutParams(0,dp(78),1f).apply { marginStart=dp(8) })
+  categoryButtons.addView(actionTile("混合播放","play",false){startCategory("all")},LinearLayout.LayoutParams(0,dp(78),1f).apply { marginStart=dp(4); marginEnd=dp(4) })
+  categoryButtons.addView(actionTile("播放设置","settings",false){showPlaybackSettings()},LinearLayout.LayoutParams(0,dp(78),1f).apply { marginStart=dp(4) })
   rootPanel.addView(categoryButtons,LinearLayout.LayoutParams(-1,dp(86)))
   buttons=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER; setPadding(0,dp(2),0,dp(2)) }
   buttons.addView(actionTile("重新扫描U盘","refresh",false) {
@@ -576,6 +577,10 @@ class MainActivity: Activity() {
   scheduledImageAdvance=null
  }
 
+ private fun getImageDurationMs():Long {
+  return getSharedPreferences("player",0).getLong("imageDurationMs",10000L).coerceIn(1000L,86400000L)
+ }
+
  private fun scheduleImageAdvance(generation:Int) {
   cancelScheduledImageAdvance()
   val task=Runnable {
@@ -586,7 +591,7 @@ class MainActivity: Activity() {
    }
   }
   scheduledImageAdvance=task
-  handler.postDelayed(task,imageDurationMs)
+  handler.postDelayed(task,getImageDurationMs())
  }
 
  private fun clearCurrentImage() {
@@ -666,7 +671,8 @@ class MainActivity: Activity() {
    } else if(image.visibility==View.VISIBLE) {
     if(imagePaused) { imagePaused=false; scheduleImageAdvance(playbackGeneration) } else { cancelScheduledImageAdvance(); imagePaused=true }
    } else if(items.isNotEmpty()) {
-    activeItems.clear(); activeItems.addAll(items); index=0; play()
+    val selected=getSharedPreferences("player",0).getInt("mode",0)
+    startCategory(when(selected) { 1 -> "video"; 2 -> "image"; else -> "all" })
    } else setStatus("请先插入U盘",false)
   } catch(e:Exception) { setStatus("播放控制暂不可用",false) }
  }
@@ -1250,6 +1256,7 @@ class MainActivity: Activity() {
   }
   activeItems.clear()
   activeItems.addAll(selectedItems)
+  if(selectedMode==1 && getSharedPreferences("player",0).getInt("videoPlaybackMode",1)==2) activeItems.shuffle()
   if(activeItems.isEmpty()) {
    playbackGeneration++
    cancelScheduledImageAdvance()
@@ -1283,6 +1290,28 @@ class MainActivity: Activity() {
   }
  }
 
+ private fun applyAudioSettings(volume:Int,muted:Boolean) {
+  try {
+   val audio=getSystemService(Context.AUDIO_SERVICE) as AudioManager
+   val max=audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
+   audio.setStreamVolume(AudioManager.STREAM_MUSIC,if(muted) 0 else volume.coerceIn(0,max),0)
+  } catch(e:Exception) {
+   android.util.Log.e("UsbPlayer","Unable to apply audio settings",e)
+  }
+ }
+
+ private fun applySavedAudioSettings() {
+  val prefs=getSharedPreferences("player",0)
+  if(!prefs.contains("musicVolume")) return
+  try {
+   val audio=getSystemService(Context.AUDIO_SERVICE) as AudioManager
+   val max=audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
+   applyAudioSettings(prefs.getInt("musicVolume",max).coerceIn(0,max),prefs.getBoolean("muted",false))
+  } catch(e:Exception) {
+   android.util.Log.e("UsbPlayer","Unable to restore saved audio settings",e)
+  }
+ }
+
  private fun showVersionHistory() {
   val history=try {
    assets.open("version_history.txt").bufferedReader(Charsets.UTF_8).use { it.readText() }
@@ -1311,20 +1340,137 @@ class MainActivity: Activity() {
  }
 
  private fun showPlaybackSettings() {
-  val modes=arrayOf("视频和图片混合循环播放","仅播放视频","仅播放图片")
-  val current=getSharedPreferences("player",0).getInt("mode",0)
-  val version="V"+getInstalledVersionName()
-  AlertDialog.Builder(this)
-   .setTitle("播放设置")
-   .setMessage("当前版本："+version)
-   .setSingleChoiceItems(modes,current) { dialog,which ->
-    getSharedPreferences("player",0).edit().putInt("mode",which).apply()
-    dialog.dismiss()
-    startCategory(when(which) { 1 -> "video"; 2 -> "image"; else -> "all" })
+  val prefs=getSharedPreferences("player",0)
+  val audio=getSystemService(Context.AUDIO_SERVICE) as AudioManager
+  val maxVolume=audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
+  val savedVolume=prefs.getInt("musicVolume",audio.getStreamVolume(AudioManager.STREAM_MUSIC)).coerceIn(0,maxVolume)
+  val savedMuted=prefs.getBoolean("muted",false)
+  val currentContentMode=prefs.getInt("mode",0).coerceIn(0,2)
+  val currentVideoMode=prefs.getInt("videoPlaybackMode",1).coerceIn(0,2)
+  val currentImageDuration=prefs.getLong("imageDurationMs",10000L).coerceIn(1000L,86400000L)
+  val content=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(dp(18),dp(10),dp(18),dp(16)) }
+  fun addSection(title:String,description:String?=null) {
+   content.addView(TextView(this).apply {
+    text=title; textSize=18f; setTextColor(Color.rgb(17,55,105))
+    setTypeface(Typeface.DEFAULT,Typeface.BOLD); setPadding(0,dp(9),0,dp(3))
+   },LinearLayout.LayoutParams(-1,-2))
+   if(description!=null) content.addView(TextView(this).apply {
+    text=description; textSize=12f; setTextColor(Color.rgb(100,115,135)); setPadding(0,0,0,dp(4))
+   },LinearLayout.LayoutParams(-1,-2))
+  }
+  fun addDivider() {
+   content.addView(View(this).apply { setBackgroundColor(Color.rgb(220,228,238)) },
+    LinearLayout.LayoutParams(-1,dp(1)).apply { topMargin=dp(7); bottomMargin=dp(5) })
+  }
+  fun addRadio(group:RadioGroup,title:String,value:Long,checked:Boolean) {
+   val radio=RadioButton(this).apply {
+    id=View.generateViewId(); text=title; tag=value; textSize=15f
+    setTextColor(Color.rgb(35,52,76)); isChecked=checked; setPadding(0,dp(2),0,dp(2))
    }
+   group.addView(radio,RadioGroup.LayoutParams(-1,-2))
+   if(checked) group.check(radio.id)
+  }
+
+  addSection("播放内容","选择本次自动播放的媒体范围")
+  val contentGroup=RadioGroup(this).apply { orientation=RadioGroup.VERTICAL }
+  addRadio(contentGroup,"视频和图片混合播放",0L,currentContentMode==0)
+  addRadio(contentGroup,"仅播放视频",1L,currentContentMode==1)
+  addRadio(contentGroup,"仅播放图片",2L,currentContentMode==2)
+  content.addView(contentGroup)
+
+  addDivider()
+  addSection("视频播放设置","以下模式在“仅播放视频”时生效；混合播放按文件名顺序轮播")
+  val videoGroup=RadioGroup(this).apply { orientation=RadioGroup.VERTICAL }
+  addRadio(videoGroup,"单个视频循环（当前视频不断重播）",0L,currentVideoMode==0)
+  addRadio(videoGroup,"列表顺序循环（依次播放全部视频）",1L,currentVideoMode==1)
+  addRadio(videoGroup,"随机循环（随机播放，尽量避免连续重复）",2L,currentVideoMode==2)
+  content.addView(videoGroup)
+
+  addDivider()
+  addSection("图片播放设置","每张图片显示到设定时间后自动切换下一项")
+  val durationOptions=listOf("5秒" to 5000L,"10秒" to 10000L,"15秒" to 15000L,"30秒" to 30000L,"60秒" to 60000L,"1分钟" to 60000L,"5分钟" to 300000L,"10分钟" to 600000L,"15分钟" to 900000L)
+  val durationGroup=RadioGroup(this).apply { orientation=RadioGroup.VERTICAL }
+  var durationAlreadyChecked=false
+  durationOptions.forEach { option ->
+   val checked=!durationAlreadyChecked && option.second==currentImageDuration
+   if(checked) durationAlreadyChecked=true
+   addRadio(durationGroup,option.first,option.second,checked)
+  }
+  val customRadioId=View.generateViewId()
+  val customRadio=RadioButton(this).apply {
+   id=customRadioId; text="自定义时间"; tag=-1L; textSize=15f
+   setTextColor(Color.rgb(35,52,76)); setPadding(0,dp(2),0,dp(2))
+  }
+  durationGroup.addView(customRadio,RadioGroup.LayoutParams(-1,-2))
+  if(!durationAlreadyChecked) durationGroup.check(customRadioId)
+  content.addView(durationGroup)
+  val customSeconds=EditText(this).apply {
+   inputType=android.text.InputType.TYPE_CLASS_NUMBER; singleLine=true
+   hint="输入秒数（1–86400）"
+   setText(if(durationAlreadyChecked) "" else ((currentImageDuration+999L)/1000L).toString())
+   visibility=if(durationAlreadyChecked) View.GONE else View.VISIBLE
+   setPadding(dp(12),dp(7),dp(12),dp(7))
+   background=GradientDrawable().apply { setColor(Color.rgb(247,250,255)); cornerRadius=dp(8).toFloat(); setStroke(dp(1),Color.rgb(180,198,220)) }
+  }
+  content.addView(customSeconds,LinearLayout.LayoutParams(-1,dp(48)).apply { topMargin=dp(4) })
+  durationGroup.setOnCheckedChangeListener { group,checkedId ->
+   val selected=group.findViewById<RadioButton>(checkedId)
+   customSeconds.visibility=if((selected?.tag as? Long)==-1L) View.VISIBLE else View.GONE
+  }
+
+  addDivider()
+  addSection("视频音量设置","调整视频播放音量，静音状态会自动保存")
+  val volumeLabel=TextView(this).apply { text="音量：$savedVolume / $maxVolume"; textSize=14f; setTextColor(Color.rgb(35,52,76)) }
+  content.addView(volumeLabel)
+  val volumeSeek=SeekBar(this).apply { max=maxVolume; progress=savedVolume }
+  volumeSeek.setOnSeekBarChangeListener(object:SeekBar.OnSeekBarChangeListener {
+   override fun onStartTrackingTouch(seekBar:SeekBar?) {}
+   override fun onStopTrackingTouch(seekBar:SeekBar?) {}
+   override fun onProgressChanged(seekBar:SeekBar?,progress:Int,fromUser:Boolean) { volumeLabel.text="音量：$progress / $maxVolume" }
+  })
+  content.addView(volumeSeek,LinearLayout.LayoutParams(-1,dp(42)))
+  val muteCheck=CheckBox(this).apply { text="静音播放"; textSize=15f; setTextColor(Color.rgb(35,52,76)); isChecked=savedMuted }
+  content.addView(muteCheck)
+
+  addDivider()
+  addSection("设备启动","开机自动启动播放器，并恢复本地资料后继续播放（当前已启用）")
+  content.addView(TextView(this).apply {
+   text="设置会自动保存。设备重启后将按上次选择的播放模式继续播放。"
+   textSize=13f; setTextColor(Color.rgb(75,95,120)); setPadding(0,0,0,dp(6))
+  })
+
+  val scroll=ScrollView(this).apply { isFillViewport=true; addView(content,android.view.ViewGroup.LayoutParams(-1,-2)) }
+  val dialog=AlertDialog.Builder(this).setTitle("播放设置").setView(scroll)
+   .setPositiveButton("保存设置",null)
    .setNeutralButton("版本信息 / 更新记录") { _,_ -> showVersionHistory() }
-   .setNegativeButton("取消",null)
-   .show()
+   .setNegativeButton("取消",null).create()
+  dialog.setOnShowListener {
+   dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+    val selectedContent=contentGroup.findViewById<RadioButton>(contentGroup.checkedRadioButtonId)?.tag as? Long
+    val selectedVideo=videoGroup.findViewById<RadioButton>(videoGroup.checkedRadioButtonId)?.tag as? Long
+    val selectedDuration=durationGroup.findViewById<RadioButton>(durationGroup.checkedRadioButtonId)?.tag as? Long
+    val durationMs=if(selectedDuration==-1L) {
+     val seconds=customSeconds.text.toString().trim().toLongOrNull()
+     if(seconds==null || seconds<1L || seconds>86400L) {
+      customSeconds.error="请输入1到86400之间的秒数"
+      Toast.makeText(this,"自定义图片时间无效",Toast.LENGTH_SHORT).show()
+      return@setOnClickListener
+     }
+     seconds*1000L
+    } else selectedDuration ?: 10000L
+    val contentMode=(selectedContent ?: currentContentMode.toLong()).toInt()
+    val videoMode=(selectedVideo ?: currentVideoMode.toLong()).toInt()
+    val volume=volumeSeek.progress.coerceIn(0,maxVolume)
+    val muted=muteCheck.isChecked
+    prefs.edit().putInt("mode",contentMode).putInt("videoPlaybackMode",videoMode)
+     .putLong("imageDurationMs",durationMs).putInt("musicVolume",volume).putBoolean("muted",muted).apply()
+    applyAudioSettings(volume,muted)
+    dialog.dismiss()
+    if(items.isNotEmpty()) startCategory(when(contentMode) { 1 -> "video"; 2 -> "image"; else -> "all" })
+    else setStatus("播放设置已保存，等待媒体资料",false)
+   }
+  }
+  dialog.show()
  }
 
  private fun startCategory(category:String) {
@@ -1336,6 +1482,7 @@ class MainActivity: Activity() {
    "image" -> activeItems.addAll(items.filter { it.extension.toLowerCase(java.util.Locale.ROOT) in setOf("jpg","jpeg","png","bmp","gif","webp") })
    else -> activeItems.addAll(items)
   }
+  if(category=="video" && getSharedPreferences("player",0).getInt("videoPlaybackMode",1)==2) activeItems.shuffle()
   if(activeItems.isEmpty()) {
    playbackGeneration++
    cancelScheduledImageAdvance()
@@ -1400,7 +1547,8 @@ class MainActivity: Activity() {
    video.setOnPreparedListener { mp ->
     if(generation==playbackGeneration) {
      mp.setVideoScalingMode(MediaPlayer.VIDEO_SCALING_MODE_SCALE_TO_FIT_WITH_CROPPING)
-     mp.isLooping=false
+     val prefs=getSharedPreferences("player",0)
+     mp.isLooping=(prefs.getInt("mode",0)==1 && prefs.getInt("videoPlaybackMode",1)==0)
      consecutivePlaybackErrors=0
      // Restore V1.170's source-size measurement before starting the SurfaceView.
      (video as? CropVideoView)?.setSourceVideoSize(mp.videoWidth,mp.videoHeight)
@@ -1438,10 +1586,23 @@ class MainActivity: Activity() {
    consecutivePlaybackErrors=0
   }
   val previousIndex=index
-  index=(index+1)%activeItems.size
-  if(index==0) {
+  if(index+1>=activeItems.size) {
    playlistRound++
+   val prefs=getSharedPreferences("player",0)
+   val randomVideoMode=prefs.getInt("mode",0)==1 && prefs.getInt("videoPlaybackMode",1)==2
+   val lastFile=activeItems.getOrNull(index)
+   if(randomVideoMode && activeItems.size>1) {
+    activeItems.shuffle()
+    if(activeItems.firstOrNull()==lastFile) {
+     val swap=activeItems[0]
+     activeItems[0]=activeItems[1]
+     activeItems[1]=swap
+    }
+   }
+   index=0
    android.util.Log.i("UsbPlayer","Playlist round completed: round=$playlistRound, items=${activeItems.size}")
+  } else {
+   index++
   }
   android.util.Log.i("UsbPlayer","Advance playlist: ${previousIndex+1}/${activeItems.size} -> ${index+1}/${activeItems.size}")
   play()
