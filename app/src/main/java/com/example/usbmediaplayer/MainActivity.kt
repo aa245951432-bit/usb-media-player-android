@@ -328,6 +328,9 @@ class MainActivity: Activity() {
   }
   image=ImageView(this).apply { scaleType=ImageView.ScaleType.CENTER_CROP; visibility=View.GONE }
   video=CropVideoView(this).apply {
+   // VideoView is backed by a SurfaceView. Keep it GONE on the home screen;
+   // otherwise its black surface can cover the transparent idle panel.
+   visibility=View.GONE
    setOnCompletionListener { advance() }
    setOnErrorListener { _,_,_-> setStatus("视频无法播放，正在切换下一个文件",false); advance(); true }
   }
