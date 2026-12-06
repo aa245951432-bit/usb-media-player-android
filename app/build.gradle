@@ -29,8 +29,8 @@ android {
   applicationId 'com.example.usbmediaplayer'
   minSdk 23
   targetSdk 28
-  versionCode 219
-  versionName '1.219' // RK3126 boot auto-start reliability and diagnostics
+  versionCode 220
+  versionName '1.220' // Polish exit confirmation dialog in existing UI style
  }
  compileOptions {
   sourceCompatibility JavaVersion.VERSION_17
