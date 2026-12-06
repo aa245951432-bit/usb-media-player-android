@@ -6,32 +6,61 @@ import android.content.Intent
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
+import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 class StartupReceiver: BroadcastReceiver() {
- override fun onReceive(context: Context, intent: Intent) {
+ companion object {
+  private const val TAG="UsbPlayerBoot"
+  private const val START_DELAY_MS=7000L
+
+  private fun record(context:Context,message:String,error:Throwable?=null) {
+   if(error==null) Log.i(TAG,message) else Log.e(TAG,message,error)
+   try {
+    synchronized(StartupReceiver::class.java) {
+     val file=File(context.applicationContext.filesDir,"startup_receiver.log")
+     file.appendText(SimpleDateFormat("yyyy-MM-dd HH:mm:ss",Locale.US).format(Date())+"  "+message+
+      (error?.let { "  "+it.javaClass.simpleName+": "+(it.message ?: "") } ?: "")+"\n")
+     if(file.length()>16384L) {
+      val keep=file.readLines().takeLast(100)
+      file.writeText(keep.joinToString("\n")+"\n")
+     }
+    }
+   } catch(t:Throwable) {
+    Log.w(TAG,"Unable to write startup diagnostic log",t)
+   }
+  }
+ }
+
+ override fun onReceive(context:Context,intent:Intent) {
   val action=intent.action ?: return
-  val isBoot=action==Intent.ACTION_BOOT_COMPLETED
+  val isBoot=action==Intent.ACTION_BOOT_COMPLETED ||
+   action=="android.intent.action.QUICKBOOT_POWERON" ||
+   action=="com.htc.intent.action.QUICKBOOT_POWERON" ||
+   action=="android.intent.action.QUICKBOOT"
   val isUsbMounted=action==Intent.ACTION_MEDIA_MOUNTED
   if(!isBoot && !isUsbMounted) {
-   Log.d("UsbPlayer","StartupReceiver ignored action: $action")
+   record(context,"Ignored broadcast: $action")
    return
   }
 
   val prefs=context.getSharedPreferences("player",Context.MODE_PRIVATE)
   if(isBoot && !prefs.getBoolean("bootAutoStart",true)) {
-   Log.i("UsbPlayer","Boot auto-start disabled by user setting")
+   record(context,"Boot auto-start is disabled in player settings")
    return
   }
 
   val now=System.currentTimeMillis()
   val lastLaunch=prefs.getLong("startupReceiverLastLaunchAt",0L)
   if(now-lastLaunch<5000L) {
-   Log.i("UsbPlayer","Duplicate startup launch suppressed for action: $action")
+   record(context,"Duplicate startup trigger suppressed: $action")
    return
   }
   prefs.edit().putLong("startupReceiverLastLaunchAt",now).commit()
 
-  Log.i("UsbPlayer","Received startup trigger: $action; scheduling player launch")
+  record(context,"Received startup trigger: $action; launch scheduled in ${START_DELAY_MS}ms")
   val pendingResult=goAsync()
   Handler(Looper.getMainLooper()).postDelayed({
    try {
@@ -39,13 +68,13 @@ class StartupReceiver: BroadcastReceiver() {
      addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
     }
     context.startActivity(launchIntent)
-    Log.i("UsbPlayer","MainActivity launch requested successfully for action: $action")
+    record(context,"MainActivity startActivity() completed for: $action")
    } catch(t:Throwable) {
     prefs.edit().remove("startupReceiverLastLaunchAt").commit()
-    Log.e("UsbPlayer","MainActivity launch failed for action: $action",t)
+    record(context,"MainActivity launch failed for: $action",t)
    } finally {
     pendingResult.finish()
    }
-  },1200L)
+  },START_DELAY_MS)
  }
 }
