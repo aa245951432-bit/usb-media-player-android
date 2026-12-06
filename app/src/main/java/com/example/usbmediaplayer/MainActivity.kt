@@ -356,11 +356,6 @@ class MainActivity: Activity() {
   idlePanel.addView(heroTitle,LinearLayout.LayoutParams(-1,dp(58)))
   idlePanel.addView(label("多媒体展示播放系统",31f,white,true).apply { gravity=Gravity.CENTER; setShadowLayer(dp(5).toFloat(),0f,dp(2).toFloat(),Color.rgb(0,20,65)) },LinearLayout.LayoutParams(-1,dp(48)))
   idlePanel.addView(label("插入U盘即可自动更新媒体内容",14f,Color.rgb(255,255,255)).apply { gravity=Gravity.CENTER; setShadowLayer(dp(4).toFloat(),0f,dp(2).toFloat(),Color.rgb(0,20,65)) })
-  val heroLinks=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER }
-  for((t,a) in listOf(Pair("▣ 视频播放","video"),Pair("▧ 图片浏览","image"),Pair("⟳ 自动循环","loop"))) {
-   heroLinks.addView(label(t,16f,white,true).apply { gravity=Gravity.CENTER; setPadding(dp(18),dp(4),dp(18),dp(4)); setOnClickListener { if(a=="video") startCategory("video") else if(a=="image") startCategory("image") else { if(items.isNotEmpty()) { activeItems.clear(); activeItems.addAll(items); index=0; play() } } } })
-  }
-  idlePanel.addView(heroLinks,LinearLayout.LayoutParams(-1,dp(38)))
   stagePanel.addView(video,FrameLayout.LayoutParams(-1,-1))
   stagePanel.addView(image,FrameLayout.LayoutParams(-1,-1))
   stagePanel.addView(idlePanel,FrameLayout.LayoutParams(-1,-1))
