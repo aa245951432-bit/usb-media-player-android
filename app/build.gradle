@@ -29,8 +29,8 @@ android {
   applicationId 'com.example.usbmediaplayer'
   minSdk 23
   targetSdk 28
-  versionCode 218
-  versionName '1.218' // Settings header version badge
+  versionCode 219
+  versionName '1.219' // RK3126 boot auto-start reliability and diagnostics
  }
  compileOptions {
   sourceCompatibility JavaVersion.VERSION_17
