@@ -20,8 +20,8 @@ android {
   applicationId 'com.example.usbmediaplayer'
   minSdk 23
   targetSdk 28
-  versionCode 169
-  versionName '1.169' // Supplied mountain lake background
+  versionCode 170
+  versionName '1.170' // Supplied mountain lake background
  }
  compileOptions {
   sourceCompatibility JavaVersion.VERSION_17
