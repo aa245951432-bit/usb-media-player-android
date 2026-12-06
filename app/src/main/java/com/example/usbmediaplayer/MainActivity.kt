@@ -153,6 +153,20 @@ class MainActivity: Activity() {
   }
  }
  private val usbPoll=object:Runnable { override fun run() { if(pendingUsbRoot==null && pendingUsbUri==null && !copying) detectUsbByMountedPathAsync(); handler.postDelayed(this,30000) } }
+ private lateinit var clockTimeView:TextView
+ private lateinit var clockDateView:TextView
+ private lateinit var clockWeekdayView:TextView
+ private val clockUpdater=object:Runnable {
+  override fun run() {
+   if(::clockTimeView.isInitialized) {
+    val now=java.util.Date()
+    clockTimeView.text=java.text.SimpleDateFormat("HH:mm",java.util.Locale.getDefault()).format(now)
+    clockDateView.text=java.text.SimpleDateFormat("yyyy年MM月dd日",java.util.Locale.CHINA).format(now)
+    clockWeekdayView.text=java.text.SimpleDateFormat("EEEE",java.util.Locale.CHINA).format(now)
+   }
+   handler.postDelayed(this,30000)
+  }
+ }
  private val next=Runnable { advance() }
  private val blue=Color.rgb(16,43,76)
  private val blueLight=Color.rgb(25,79,132)
@@ -310,10 +324,28 @@ class MainActivity: Activity() {
   heading.addView(label("U盘多媒体播放器",29f,white,true).apply { setShadowLayer(dp(4).toFloat(),0f,dp(2).toFloat(),Color.rgb(0,25,75)) })
   heading.addView(label("本地播放 · U盘自动更新",14f,Color.rgb(245,250,255)).apply { setShadowLayer(dp(3).toFloat(),0f,dp(1).toFloat(),Color.rgb(0,25,75)) })
   headerPanel.addView(heading,LinearLayout.LayoutParams(0,-1,1f))
-  val clock=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; gravity=Gravity.CENTER }
-  clock.addView(label(java.text.SimpleDateFormat("HH:mm",java.util.Locale.getDefault()).format(java.util.Date()),29f,white,true).apply { gravity=Gravity.CENTER })
-  clock.addView(label(java.text.SimpleDateFormat("yyyy-MM-dd E",java.util.Locale.CHINA).format(java.util.Date()),13f,white).apply { gravity=Gravity.CENTER })
-  headerPanel.addView(clock,LinearLayout.LayoutParams(dp(190),-1))
+  val clock=LinearLayout(this).apply {
+   orientation=LinearLayout.HORIZONTAL
+   gravity=Gravity.CENTER_VERTICAL
+   background=GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
+    intArrayOf(Color.argb(220,31,103,205),Color.argb(205,74,74,190))).apply {
+     cornerRadius=dp(32).toFloat()
+     setStroke(dp(1),Color.argb(235,220,245,255))
+    }
+   elevation=dp(4).toFloat()
+   setPadding(dp(18),dp(5),dp(18),dp(5))
+  }
+  clockTimeView=label("",34f,white,true).apply { gravity=Gravity.CENTER; includeFontPadding=false }
+  val clockDivider=View(this).apply { setBackgroundColor(Color.argb(210,255,255,255)) }
+  val dateColumn=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; gravity=Gravity.CENTER_VERTICAL }
+  clockDateView=label("",16f,white,true).apply { gravity=Gravity.CENTER_VERTICAL; includeFontPadding=false }
+  clockWeekdayView=label("",15f,white,true).apply { gravity=Gravity.CENTER_VERTICAL; includeFontPadding=false }
+  dateColumn.addView(clockDateView)
+  dateColumn.addView(clockWeekdayView)
+  clock.addView(clockTimeView,LinearLayout.LayoutParams(dp(112),-1))
+  clock.addView(clockDivider,LinearLayout.LayoutParams(dp(1),dp(34)).apply { leftMargin=dp(10); rightMargin=dp(14) })
+  clock.addView(dateColumn,LinearLayout.LayoutParams(dp(132),-1))
+  headerPanel.addView(clock,LinearLayout.LayoutParams(dp(285),dp(62)))
   rootPanel.addView(headerPanel,LinearLayout.LayoutParams(-1,dp(78)))
 
   statusPanel=LinearLayout(this).apply {
@@ -397,6 +429,8 @@ class MainActivity: Activity() {
   setContentView(rootPanel)
   handler.removeCallbacks(progressUpdater)
   handler.post(progressUpdater)
+  handler.removeCallbacks(clockUpdater)
+  handler.post(clockUpdater)
  }
  private fun showCurrentMediaInfo() {
   val f=activeItems.getOrNull(index)
@@ -895,6 +929,7 @@ class MainActivity: Activity() {
   pendingUsbRoot=null
   pendingUsbUri=null
   handler.removeCallbacks(progressUpdater)
+  handler.removeCallbacks(clockUpdater)
   handler.removeCallbacks(hideVideoControls)
   worker.shutdown()
   detectionWorker.shutdown()
