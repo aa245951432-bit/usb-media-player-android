@@ -295,7 +295,7 @@ class MainActivity: Activity() {
   headerPanel.addView(logo,LinearLayout.LayoutParams(dp(76),dp(66)).apply { marginEnd=dp(20) })
   val heading=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; gravity=Gravity.CENTER_VERTICAL }
   heading.addView(label("U盘多媒体播放器",29f,white,true).apply { setShadowLayer(dp(4).toFloat(),0f,dp(2).toFloat(),Color.rgb(0,25,75)) })
-  heading.addView(label("本地播放 · U盘自动更新 · 离线运行",14f,Color.rgb(245,250,255)).apply { setShadowLayer(dp(3).toFloat(),0f,dp(1).toFloat(),Color.rgb(0,25,75)) })
+  heading.addView(label("本地播放 · U盘自动更新",14f,Color.rgb(245,250,255)).apply { setShadowLayer(dp(3).toFloat(),0f,dp(1).toFloat(),Color.rgb(0,25,75)) })
   headerPanel.addView(heading,LinearLayout.LayoutParams(0,-1,1f))
   val clock=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; gravity=Gravity.CENTER }
   clock.addView(label(java.text.SimpleDateFormat("HH:mm",java.util.Locale.getDefault()).format(java.util.Date()),29f,white,true).apply { gravity=Gravity.CENTER })
