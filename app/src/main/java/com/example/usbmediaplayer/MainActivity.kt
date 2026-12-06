@@ -1889,13 +1889,33 @@ class MainActivity: Activity() {
   val message=mediaType+"暂不支持或无法播放："+reason+"；3秒后自动跳过「"+file.name+"」"
   android.util.Log.w("UsbPlayer",message)
   setStatus(message,false)
-  handler.postDelayed({
-   // Skip only if the failed item is still the current item; user navigation
-   // or a newer playback request invalidates this delayed action.
-   if(generation==playbackGeneration && activeItems.isNotEmpty()) {
-    advance(generation,true)
+  runOnUiThread {
+   if(generation!=playbackGeneration || isFinishing || isDestroyed) return@runOnUiThread
+   val detail=TextView(this).apply {
+    text="文件名称：\\n"+file.name+"\\n\\n所在目录：\\n"+(file.parentFile?.absolutePath ?: "U盘根目录")+"\\n\\n失败原因：\\n"+reason+"\\n\\n3秒后自动跳过"
+    textSize=19f
+    setTextColor(Color.rgb(35,48,66))
+    setPadding(dp(22),dp(14),dp(22),dp(18))
+    setTextIsSelectable(true)
    }
-  },3000L)
+   val dialog=android.app.AlertDialog.Builder(this)
+    .setTitle(mediaType+"无法播放")
+    .setView(detail)
+    .setCancelable(false)
+    .create()
+   dialog.show()
+   dialog.window?.setLayout(
+    (resources.displayMetrics.widthPixels-dp(64)).coerceAtMost(dp(760)),
+    android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+   )
+   handler.postDelayed({
+    if(dialog.isShowing) dialog.dismiss()
+    // Skip only if this failed item is still current.
+    if(generation==playbackGeneration && activeItems.isNotEmpty()) {
+     advance(generation,true)
+    }
+   },3000L)
+  }
  }
 
  private fun advance(expectedGeneration:Int?=null,failed:Boolean=false) {
