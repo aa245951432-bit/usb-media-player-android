@@ -1271,6 +1271,18 @@ class MainActivity: Activity() {
    video.setOnCompletionListener {
     if(generation==playbackGeneration) advance(generation,false)
    }
+   video.setOnInfoListener { _,what,extra ->
+    if(generation==playbackGeneration) {
+     when(what) {
+      MediaPlayer.MEDIA_INFO_VIDEO_RENDERING_START ->
+       android.util.Log.i("UsbPlayer","VIDEO_RENDERING_START: ${f.name}")
+      MediaPlayer.MEDIA_INFO_VIDEO_TRACK_LAGGING ->
+       android.util.Log.w("UsbPlayer","VIDEO_TRACK_LAGGING: ${f.name}")
+      else -> android.util.Log.d("UsbPlayer","Video info: ${f.name}, what=$what extra=$extra")
+     }
+    }
+    false
+   }
    video.setOnErrorListener { _,what,extra ->
     if(generation==playbackGeneration) {
      android.util.Log.e("UsbPlayer","Video playback error: ${f.name}, what=$what extra=$extra")
@@ -1280,9 +1292,16 @@ class MainActivity: Activity() {
    }
    video.setOnPreparedListener { mp ->
     if(generation==playbackGeneration) {
-     mp.setVideoScalingMode(MediaPlayer.VIDEO_SCALING_MODE_SCALE_TO_FIT_WITH_CROPPING)
+     // Prefer the Android 6-compatible fit mode over hardware crop mode.
+     try {
+      mp.setVideoScalingMode(MediaPlayer.VIDEO_SCALING_MODE_SCALE_TO_FIT)
+     } catch(e:Exception) {
+      android.util.Log.w("UsbPlayer","Video scaling mode unsupported; keeping platform default",e)
+     }
      mp.isLooping=false
      consecutivePlaybackErrors=0
+     android.util.Log.i("UsbPlayer","Video prepared: ${f.name}, size=${mp.videoWidth}x${mp.videoHeight}, view=${video.width}x${video.height}")
+     video.requestLayout()
      video.start()
      applyImmersiveMode()
     }
