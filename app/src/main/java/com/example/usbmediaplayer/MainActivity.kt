@@ -14,6 +14,7 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.Shader
 import android.graphics.BitmapFactory
+import android.graphics.Bitmap
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
@@ -91,6 +92,7 @@ class MainActivity: Activity() {
  private val picker=42
  private val worker=Executors.newSingleThreadExecutor()
  private val detectionWorker=Executors.newSingleThreadExecutor()
+ private val imageWorker=Executors.newSingleThreadExecutor()
  private val detectionBusy=AtomicBoolean(false)
  private val handler=Handler()
  private lateinit var image:ImageView
@@ -121,6 +123,10 @@ class MainActivity: Activity() {
  private var draggingProgress=false
  private var imagePaused=false
  private var playbackGeneration=0
+ private var playlistRound=0
+ private var currentImageBitmap:Bitmap?=null
+ private var scheduledImageAdvance:Runnable?=null
+ private val imageDurationMs=8000L
  private var consecutivePlaybackErrors=0
  private lateinit var rootPanel:LinearLayout
  private val items=mutableListOf<File>()
@@ -190,7 +196,6 @@ class MainActivity: Activity() {
    handler.postDelayed(this,30000)
   }
  }
- private val next=Runnable { advance() }
  private val blue=Color.rgb(16,43,76)
  private val blueLight=Color.rgb(25,79,132)
  private val orange=Color.rgb(54,151,226)
@@ -510,7 +515,7 @@ class MainActivity: Activity() {
    if(mounted!=null) scheduleUsbCopy(mounted) else savedUri()?.let { scheduleUsbCopy(it) } ?: setStatus("请重新插入U盘",false)
   },LinearLayout.LayoutParams(0,dp(62),1f).apply { marginStart=dp(140); marginEnd=dp(8) })
   buttons.addView(actionTile("退出程序","logout",false) {
-   AlertDialog.Builder(this).setTitle("退出播放器").setMessage("确定要退出U盘多媒体播放器吗？").setNegativeButton("取消",null).setPositiveButton("退出") { _,_ -> handler.removeCallbacks(usbAttachRetry); handler.removeCallbacks(next); try { video.stopPlayback() } catch (_:Exception) {}; finishAffinity() }.show()
+   AlertDialog.Builder(this).setTitle("退出播放器").setMessage("确定要退出U盘多媒体播放器吗？").setNegativeButton("取消",null).setPositiveButton("退出") { _,_ -> handler.removeCallbacks(usbAttachRetry); cancelScheduledImageAdvance(); try { video.stopPlayback() } catch (_:Exception) {}; finishAffinity() }.show()
   },LinearLayout.LayoutParams(0,dp(62),1f).apply { marginStart=dp(8); marginEnd=dp(140) })
   rootPanel.addView(buttons,LinearLayout.LayoutParams(-1,dp(66)))
   setContentView(rootPanel)
@@ -566,6 +571,90 @@ class MainActivity: Activity() {
   scroll.addView(grid)
   AlertDialog.Builder(this).setTitle("图片缩略图（"+pics.size+"）").setView(scroll).setNegativeButton("关闭",null).show()
  }
+ private fun cancelScheduledImageAdvance() {
+  scheduledImageAdvance?.let { handler.removeCallbacks(it) }
+  scheduledImageAdvance=null
+ }
+
+ private fun scheduleImageAdvance(generation:Int) {
+  cancelScheduledImageAdvance()
+  val task=Runnable {
+   scheduledImageAdvance=null
+   if(generation==playbackGeneration && image.visibility==View.VISIBLE && !imagePaused) {
+    android.util.Log.i("UsbPlayer","Image duration completed; advance playlist")
+    advance(generation,false)
+   }
+  }
+  scheduledImageAdvance=task
+  handler.postDelayed(task,imageDurationMs)
+ }
+
+ private fun clearCurrentImage() {
+  if(::image.isInitialized) image.setImageDrawable(null)
+  val old=currentImageBitmap
+  currentImageBitmap=null
+  if(old!=null && !old.isRecycled) {
+   try { old.recycle() } catch(_:Exception) {}
+  }
+ }
+
+ private fun decodeAdImage(file:File):Bitmap? {
+  val bounds=BitmapFactory.Options().apply { inJustDecodeBounds=true }
+  BitmapFactory.decodeFile(file.absolutePath,bounds)
+  if(bounds.outWidth<=0 || bounds.outHeight<=0) return null
+  val targetW=resources.displayMetrics.widthPixels.coerceAtLeast(640)
+  val targetH=resources.displayMetrics.heightPixels.coerceAtLeast(400)
+  var sample=1
+  while(bounds.outWidth/(sample*2)>targetW*2 || bounds.outHeight/(sample*2)>targetH*2) {
+   sample*=2
+  }
+  val options=BitmapFactory.Options().apply {
+   inJustDecodeBounds=false
+   inSampleSize=sample
+   inPreferredConfig=Bitmap.Config.ARGB_8888
+  }
+  return BitmapFactory.decodeFile(file.absolutePath,options)
+ }
+
+ private fun showAdImage(file:File,generation:Int) {
+  if(file.extension.equals("gif",true)) {
+   try {
+    image.setImageURI(Uri.fromFile(file))
+    consecutivePlaybackErrors=0
+    scheduleImageAdvance(generation)
+   } catch(t:Throwable) {
+    android.util.Log.e("UsbPlayer","GIF display failed: ${file.name}",t)
+    advance(generation,true)
+   }
+   return
+  }
+  imageWorker.execute {
+   var decoded:Bitmap?=null
+   var failure:Throwable?=null
+   try { decoded=decodeAdImage(file) } catch(t:Throwable) { failure=t }
+   handler.post {
+    if(generation!=playbackGeneration || isFinishing || isDestroyed) {
+     if(decoded!=null && !decoded!!.isRecycled) decoded!!.recycle()
+     return@post
+    }
+    if(decoded==null) {
+     android.util.Log.e("UsbPlayer","Image decode failed: ${file.name}",failure)
+     advance(generation,true)
+     return@post
+    }
+    val old=currentImageBitmap
+    currentImageBitmap=decoded
+    image.setImageBitmap(decoded)
+    if(old!=null && old!==decoded && !old.isRecycled) {
+     try { old.recycle() } catch(_:Exception) {}
+    }
+    consecutivePlaybackErrors=0
+    android.util.Log.i("UsbPlayer","Image displayed: ${file.name}, bitmap=${decoded!!.width}x${decoded!!.height}")
+    scheduleImageAdvance(generation)
+   }
+  }
+ }
+
  private fun previous() {
   if(activeItems.isNotEmpty()) { index=(index-1+activeItems.size)%activeItems.size; play() }
  }
@@ -575,7 +664,7 @@ class MainActivity: Activity() {
     if(video.isPlaying) video.pause() else video.start()
     if(::videoControlPlay.isInitialized) videoControlPlay.text=if(video.isPlaying) "暂停" else "播放"
    } else if(image.visibility==View.VISIBLE) {
-    if(imagePaused) { imagePaused=false; handler.postDelayed(next,8000) } else { handler.removeCallbacks(next); imagePaused=true }
+    if(imagePaused) { imagePaused=false; scheduleImageAdvance(playbackGeneration) } else { cancelScheduledImageAdvance(); imagePaused=true }
    } else if(items.isNotEmpty()) {
     activeItems.clear(); activeItems.addAll(items); index=0; play()
    } else setStatus("请先插入U盘",false)
@@ -1095,12 +1184,12 @@ class MainActivity: Activity() {
 
  private fun returnToMainMenu() {
   playbackGeneration++
-  handler.removeCallbacks(next)
+  cancelScheduledImageAdvance()
   handler.removeCallbacks(hideVideoControls)
   try { video.stopPlayback() } catch (_:Exception) {}
   video.visibility=View.GONE
   image.visibility=View.GONE
-  image.setImageDrawable(null)
+  clearCurrentImage()
   activeItems.clear()
   imagePaused=false
   setPlaybackMode(false)
@@ -1136,6 +1225,10 @@ class MainActivity: Activity() {
  }
 
  private fun scanAndPlay() {
+  playbackGeneration++
+  cancelScheduledImageAdvance()
+  imagePaused=false
+  clearCurrentImage()
   items.clear()
   activeItems.clear()
   val base=File(filesDir,"USB内容")
@@ -1158,6 +1251,12 @@ class MainActivity: Activity() {
   activeItems.clear()
   activeItems.addAll(selectedItems)
   if(activeItems.isEmpty()) {
+   playbackGeneration++
+   cancelScheduledImageAdvance()
+   try { video.stopPlayback() } catch (_:Exception) {}
+   video.visibility=View.GONE
+   image.visibility=View.GONE
+   clearCurrentImage()
    showCurrentMediaInfo()
    setPlaybackMode(false)
    setStatus(when(selectedMode) {
@@ -1239,7 +1338,7 @@ class MainActivity: Activity() {
   }
   if(activeItems.isEmpty()) {
    playbackGeneration++
-   handler.removeCallbacks(next)
+   cancelScheduledImageAdvance()
    try { video.stopPlayback() } catch (_:Exception) {}
    setPlaybackMode(false)
    setStatus(if(category=="video") "没有找到视频文件" else if(category=="image") "没有找到图片文件" else "没有可播放文件",false)
@@ -1255,24 +1354,19 @@ class MainActivity: Activity() {
   if(activeItems.isEmpty()) return
   playbackGeneration++
   val generation=playbackGeneration
-  handler.removeCallbacks(next)
+  cancelScheduledImageAdvance()
   imagePaused=false
   showCurrentMediaInfo()
   setPlaybackMode(true)
   val f=activeItems[index.coerceIn(0,activeItems.lastIndex)]
   val ext=f.extension.toLowerCase(java.util.Locale.ROOT)
   val imageExtensions=setOf("jpg","jpeg","png","bmp","gif","webp")
+  clearCurrentImage()
   if(ext in imageExtensions) {
    try { video.stopPlayback() } catch (_:Exception) {}
    video.visibility=View.GONE
    image.visibility=View.VISIBLE
-   try {
-    image.setImageURI(Uri.fromFile(f))
-    handler.postDelayed(next,8000)
-   } catch(e:Exception) {
-    android.util.Log.e("UsbPlayer","Image display failed: ${f.name}",e)
-    advance(generation,true)
-   }
+   showAdImage(f,generation)
   } else {
    image.visibility=View.GONE
    image.setImageDrawable(null)
@@ -1324,7 +1418,7 @@ class MainActivity: Activity() {
   if(failed) {
    consecutivePlaybackErrors++
    if(consecutivePlaybackErrors>=activeItems.size) {
-    handler.removeCallbacks(next)
+    cancelScheduledImageAdvance()
     setStatus("播放列表中的文件暂时无法播放，5秒后重新尝试",false)
     val generation=playbackGeneration
     handler.postDelayed({
@@ -1339,11 +1433,19 @@ class MainActivity: Activity() {
   } else {
    consecutivePlaybackErrors=0
   }
+  val previousIndex=index
   index=(index+1)%activeItems.size
+  if(index==0) {
+   playlistRound++
+   android.util.Log.i("UsbPlayer","Playlist round completed: round=$playlistRound, items=${activeItems.size}")
+  }
+  android.util.Log.i("UsbPlayer","Advance playlist: ${previousIndex+1}/${activeItems.size} -> ${index+1}/${activeItems.size}")
   play()
  }
  override fun onDestroy() {
-  handler.removeCallbacks(next)
+  cancelScheduledImageAdvance()
+  clearCurrentImage()
+  imageWorker.shutdownNow()
   handler.removeCallbacks(usbAttachRetry)
   handler.removeCallbacks(autoCopyCountdown)
   pendingUsbRoot=null
