@@ -358,8 +358,15 @@ class MainActivity: Activity() {
   idlePanel.addView(label("插入U盘即可自动更新媒体内容",14f,Color.rgb(255,255,255)).apply { gravity=Gravity.CENTER; setShadowLayer(dp(4).toFloat(),0f,dp(2).toFloat(),Color.rgb(0,20,65)) })
   val film=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER; setPadding(dp(12),dp(8),dp(12),dp(8)) }
   val filmColors=intArrayOf(Color.rgb(255,155,48),Color.rgb(20,180,240),Color.rgb(245,110,160),Color.rgb(65,120,220),Color.rgb(220,130,230),Color.rgb(45,160,220))
+  val filmIcons=intArrayOf(R.drawable.ic_tile_sun,R.drawable.ic_tile_wave,R.drawable.ic_tile_flower,R.drawable.ic_tile_columns,R.drawable.ic_tile_sun_small,R.drawable.ic_tile_sparkle)
   for(i in 0..5) {
-   val cell=TextView(this).apply { text=listOf("☀","≈","✿","▥","☼","✦")[i]; textSize=25f; gravity=Gravity.CENTER; setTextColor(white); background=rounded(filmColors[i],5) }
+   val cell=FrameLayout(this).apply { background=rounded(filmColors[i],5) }
+   cell.addView(android.widget.ImageView(this).apply {
+    setImageResource(filmIcons[i])
+    imageTintList=android.content.res.ColorStateList.valueOf(white)
+    scaleType=android.widget.ImageView.ScaleType.FIT_CENTER
+    contentDescription="展示分类图标"
+   },FrameLayout.LayoutParams(dp(28),dp(28),Gravity.CENTER))
    film.addView(cell,LinearLayout.LayoutParams(0,dp(58),1f).apply { marginStart=dp(3); marginEnd=dp(3) })
   }
   idlePanel.addView(film,LinearLayout.LayoutParams(-1,dp(76)))
