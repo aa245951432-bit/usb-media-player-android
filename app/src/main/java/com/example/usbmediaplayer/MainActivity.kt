@@ -702,11 +702,10 @@ class MainActivity: Activity() {
       usbAttachDetectionPending=false
       handler.removeCallbacks(usbAttachRetry)
       if(path!=lastUsbPath) {
-       lastUsbPath=path
        scheduleUsbCopy(root)
-      } else if(!copying && pendingUsbRoot==null && pendingUsbUri==null) {
-       setStatus("U盘已连接",false)
       }
+      // Same path means this USB insertion has already been processed.
+      // Keep the current status and never start another automatic copy.
      }
     } catch(e:Exception) {
      android.util.Log.e("UsbPlayer","USB detection worker failed",e)
@@ -783,9 +782,6 @@ class MainActivity: Activity() {
 
  private fun scheduleUsbCopy(root:File) {
   val mountedPath=try { root.canonicalPath } catch (_:Exception) { root.absolutePath }
-  // One automatic copy per physical insertion. Duplicate attach/mount events
-  // and Activity-start checks for the same path are ignored.
-  if(mountedPath==lastUsbPath) return
   usbAttachDetectionPending=false
   handler.removeCallbacks(usbAttachRetry)
   handler.removeCallbacks(autoCopyCountdown)
