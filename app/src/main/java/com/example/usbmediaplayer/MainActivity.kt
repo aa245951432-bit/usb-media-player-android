@@ -111,6 +111,7 @@ class MainActivity: Activity() {
  private var imagePaused=false
  private var playbackGeneration=0
  private var consecutivePlaybackErrors=0
+ private var isPlaybackRoot=false
  private lateinit var rootPanel:LinearLayout
  private val items=mutableListOf<File>()
  private val activeItems=mutableListOf<File>()
@@ -1047,14 +1048,14 @@ class MainActivity: Activity() {
    stagePanel.setBackgroundColor(Color.BLACK)
    stagePanel.foreground=null
    stagePanel.clipToOutline=false
-   // Keep VideoView attached to its original parent/window. Reparenting the
-   // SurfaceView-backed VideoView can leave a black surface on Android 6 ROMs.
-   val lp=stagePanel.layoutParams as LinearLayout.LayoutParams
-   lp.width=-1
-   lp.height=-1
-   lp.weight=0f
-   lp.bottomMargin=0
-   stagePanel.layoutParams=lp
+   // Detach the player stage from the home-page LinearLayout and make it the
+   // Activity's actual content view. This removes reserved header/footer space
+   // instead of relying on a weighted child to imitate full-screen playback.
+   if(!isPlaybackRoot) {
+    rootPanel.removeView(stagePanel)
+    setContentView(stagePanel,FrameLayout.LayoutParams(-1,-1))
+    isPlaybackRoot=true
+   }
   } else {
    hiddenMenuHotspot.visibility=View.GONE
    handler.removeCallbacks(hideVideoControls)
@@ -1072,12 +1073,12 @@ class MainActivity: Activity() {
     setStroke(dp(2),Color.argb(235,255,255,255))
    }
    stagePanel.clipToOutline=false
-   val lp=stagePanel.layoutParams as LinearLayout.LayoutParams
-   lp.width=-1
-   lp.height=0
-   lp.weight=1f
-   lp.bottomMargin=dp(10)
-   stagePanel.layoutParams=lp
+   if(isPlaybackRoot) {
+    (stagePanel.parent as? android.view.ViewGroup)?.removeView(stagePanel)
+    rootPanel.addView(stagePanel,2,LinearLayout.LayoutParams(-1,0,1f).apply { bottomMargin=dp(10) })
+    setContentView(rootPanel)
+    isPlaybackRoot=false
+   }
   }
   applyImmersiveMode()
   rootPanel.requestLayout()
@@ -1292,16 +1293,9 @@ class MainActivity: Activity() {
    }
    video.setOnPreparedListener { mp ->
     if(generation==playbackGeneration) {
-     // Prefer the Android 6-compatible fit mode over hardware crop mode.
-     try {
-      mp.setVideoScalingMode(MediaPlayer.VIDEO_SCALING_MODE_SCALE_TO_FIT)
-     } catch(e:Exception) {
-      android.util.Log.w("UsbPlayer","Video scaling mode unsupported; keeping platform default",e)
-     }
+     mp.setVideoScalingMode(MediaPlayer.VIDEO_SCALING_MODE_SCALE_TO_FIT_WITH_CROPPING)
      mp.isLooping=false
      consecutivePlaybackErrors=0
-     android.util.Log.i("UsbPlayer","Video prepared: ${f.name}, size=${mp.videoWidth}x${mp.videoHeight}, view=${video.width}x${video.height}")
-     video.requestLayout()
      video.start()
      applyImmersiveMode()
     }
