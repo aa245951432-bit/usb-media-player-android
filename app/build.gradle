@@ -20,8 +20,8 @@ android {
   applicationId 'com.example.usbmediaplayer'
   minSdk 23
   targetSdk 28
-  versionCode 211
-  versionName '1.211' // Full-screen viewport and Android 6 immersive layout
+  versionCode 212
+  versionName '1.212' // Continuous ad playlist and memory-safe image rotation
  }
  compileOptions {
   sourceCompatibility JavaVersion.VERSION_17
