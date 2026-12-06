@@ -1613,12 +1613,12 @@ class MainActivity: Activity() {
   addSettingRow("音量设置","volume",50) { right ->
    val line=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER_VERTICAL }
    line.addView(SettingsIconView(this,"volume",navy),LinearLayout.LayoutParams(dp(38),dp(40)))
-   line.addView(volumeSeek,LinearLayout.LayoutParams(0,dp(44),1f))
-   line.addView(volumeLabel,LinearLayout.LayoutParams(dp(55),dp(44)))
+   line.addView(volumeSeek,LinearLayout.LayoutParams(0,dp(40),1f))
+   line.addView(volumeLabel,LinearLayout.LayoutParams(dp(55),dp(40)))
    line.addView(View(this).apply { setBackgroundColor(Color.argb(115,45,90,180)) },
     LinearLayout.LayoutParams(dp(1),dp(38)).apply { marginStart=dp(6); marginEnd=dp(8) })
-   line.addView(muteSwitch,LinearLayout.LayoutParams(dp(105),dp(48)))
-   right.addView(line,LinearLayout.LayoutParams(-1,dp(48)))
+   line.addView(muteSwitch,LinearLayout.LayoutParams(dp(105),dp(40)))
+   right.addView(line,LinearLayout.LayoutParams(-1,dp(40)))
   }
 
   val bootSwitch=Switch(this).apply {
