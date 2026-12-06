@@ -1,6 +1,13 @@
 U盘多媒体播放器 · 版本更新记录
 ================================
 
+V1.211
+【修复视频全屏显示】
+- 播放时将视频区域明确扩展到 Activity 全部内容区域，移除首页播放区域保留的底部边距。
+- 播放时使用 MATCH_PARENT 全屏布局，退出播放后恢复首页原有布局尺寸和边距。
+- 恢复 V1.170 验证过的 Android 6 沉浸式状态栏/导航栏隐藏方式，移除可能造成显示区域偏移的 LAYOUT_FULLSCREEN 与 LAYOUT_HIDE_NAVIGATION 标志。
+- 不改动 V1.210 已恢复的视频解码、SurfaceView 与 CropVideoView 尺寸计算代码。
+
 V1.210
 【恢复 V1.170 原始视频播放机制】
 - 恢复 V1.170 的 CropVideoView 原始宽高测量逻辑，并在视频准备完成后调用 setSourceVideoSize。
