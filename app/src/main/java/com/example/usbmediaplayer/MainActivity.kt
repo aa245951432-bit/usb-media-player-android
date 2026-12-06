@@ -98,6 +98,8 @@ class MainActivity: Activity() {
  private lateinit var video:VideoView
  private lateinit var info:TextView
  private lateinit var count:TextView
+ private lateinit var videoCountLabel:TextView
+ private lateinit var imageCountLabel:TextView
  private var lastCopyStats=CopyStats()
  private lateinit var buttons:LinearLayout
  private lateinit var categoryButtons:LinearLayout
@@ -333,7 +335,7 @@ class MainActivity: Activity() {
      setStroke(dp(1),Color.argb(235,220,245,255))
     }
    elevation=dp(4).toFloat()
-   setPadding(dp(18),dp(5),dp(18),dp(5))
+   setPadding(dp(14),dp(5),dp(14),dp(5))
   }
   clockTimeView=label("",34f,white,true).apply { gravity=Gravity.CENTER; includeFontPadding=false }
   val clockDivider=View(this).apply { setBackgroundColor(Color.argb(210,255,255,255)) }
@@ -342,10 +344,10 @@ class MainActivity: Activity() {
   clockWeekdayView=label("",15f,white,true).apply { gravity=Gravity.CENTER_VERTICAL; includeFontPadding=false }
   dateColumn.addView(clockDateView)
   dateColumn.addView(clockWeekdayView)
-  clock.addView(clockTimeView,LinearLayout.LayoutParams(dp(112),-1))
-  clock.addView(clockDivider,LinearLayout.LayoutParams(dp(1),dp(34)).apply { leftMargin=dp(10); rightMargin=dp(14) })
-  clock.addView(dateColumn,LinearLayout.LayoutParams(dp(132),-1))
-  headerPanel.addView(clock,LinearLayout.LayoutParams(dp(285),dp(62)))
+  clock.addView(clockTimeView,LinearLayout.LayoutParams(dp(105),-1))
+  clock.addView(clockDivider,LinearLayout.LayoutParams(dp(1),dp(34)).apply { leftMargin=dp(8); rightMargin=dp(10) })
+  clock.addView(dateColumn,LinearLayout.LayoutParams(dp(146),-1))
+  headerPanel.addView(clock,LinearLayout.LayoutParams(dp(310),dp(62)))
   rootPanel.addView(headerPanel,LinearLayout.LayoutParams(-1,dp(78)))
 
   statusPanel=LinearLayout(this).apply {
@@ -357,8 +359,28 @@ class MainActivity: Activity() {
   statusPanel.addView(statusDot)
   info=label("U盘未连接",19f,white,true)
   statusPanel.addView(info,LinearLayout.LayoutParams(0,-2,1f).apply { marginStart=dp(12) })
-  count=label("▣ 视频 0 个     ▧ 图片 0 张",18f,white,true)
-  statusPanel.addView(count)
+  val mediaCounts=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER_VERTICAL }
+  val videoCountGroup=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER_VERTICAL }
+  videoCountGroup.addView(android.widget.ImageView(this).apply {
+   setImageResource(R.drawable.ic_play)
+   imageTintList=android.content.res.ColorStateList.valueOf(white)
+   scaleType=android.widget.ImageView.ScaleType.FIT_CENTER
+  },LinearLayout.LayoutParams(dp(20),dp(20)).apply { marginEnd=dp(5) })
+  videoCountLabel=label("视频 0 个",17f,white,true)
+  videoCountGroup.addView(videoCountLabel)
+  mediaCounts.addView(videoCountGroup,LinearLayout.LayoutParams(-2,-1).apply { marginEnd=dp(22) })
+  val imageCountGroup=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER_VERTICAL }
+  imageCountGroup.addView(android.widget.ImageView(this).apply {
+   setImageResource(R.drawable.ic_images)
+   imageTintList=android.content.res.ColorStateList.valueOf(white)
+   scaleType=android.widget.ImageView.ScaleType.FIT_CENTER
+  },LinearLayout.LayoutParams(dp(20),dp(20)).apply { marginEnd=dp(5) })
+  imageCountLabel=label("图片 0 张",17f,white,true)
+  imageCountGroup.addView(imageCountLabel)
+  mediaCounts.addView(imageCountGroup)
+  count=label("",1f,white)
+  count.visibility=View.GONE
+  statusPanel.addView(mediaCounts)
   rootPanel.addView(statusPanel,LinearLayout.LayoutParams(-1,dp(58)).apply { topMargin=dp(4); bottomMargin=dp(8) })
 
   stagePanel=FrameLayout(this).apply {
@@ -522,6 +544,10 @@ class MainActivity: Activity() {
   }
  }
 
+ private fun updateMediaCounts(videos:Int,images:Int) {
+  if(::videoCountLabel.isInitialized) videoCountLabel.text="视频 "+videos+" 个"
+  if(::imageCountLabel.isInitialized) imageCountLabel.text="图片 "+images+" 张"
+ }
  private fun setStatus(message:String,active:Boolean) {
   runOnUiThread {
    info.text=message
@@ -679,7 +705,7 @@ class MainActivity: Activity() {
      getSharedPreferences("usb",0).edit().putString("lastCopiedUsbPath",root.canonicalPath).apply()
      lastUsbPath=root.canonicalPath
      lastCopyStats=stats
-     count.text="视频 "+stats.videos+" 个  图片 "+stats.images+" 张"
+     updateMediaCounts(stats.videos,stats.images)
      setStatus("U盘复制完成，正在整理媒体文件",false)
      scanAndPlay()
     }
@@ -863,7 +889,7 @@ class MainActivity: Activity() {
    ?.sortedBy { it.path.toLowerCase() }?.forEach { items.add(it) }
   val videoCount=items.count { it.extension.toLowerCase() in setOf("mp4","m4v","3gp","webm","mkv","avi","mov") }
   val imageCount=items.size-videoCount
-  count.text="视频 "+videoCount+" 个  图片 "+imageCount+" 张"
+  updateMediaCounts(videoCount,imageCount)
   if(items.isEmpty()) {
    showCurrentMediaInfo()
    setPlaybackMode(false)
