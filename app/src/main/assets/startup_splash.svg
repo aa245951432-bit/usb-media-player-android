@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="800" viewBox="0 0 1280 800">
+<defs>
+ <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#f7f9fd"/><stop offset=".48" stop-color="#edf1f8"/><stop offset="1" stop-color="#fbfcff"/></linearGradient>
+ <linearGradient id="glass" x1="0" y1="0" x2="0.9" y2="1"><stop stop-color="#ffffff" stop-opacity=".94"/><stop offset=".55" stop-color="#f4f8ff" stop-opacity=".78"/><stop offset="1" stop-color="#dce8f8" stop-opacity=".7"/></linearGradient>
+ <linearGradient id="blue" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#65caff"/><stop offset=".5" stop-color="#2799ef"/><stop offset="1" stop-color="#1672d8"/></linearGradient>
+ <linearGradient id="blueLight" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#e9f7ff"/><stop offset=".5" stop-color="#9bdcff"/><stop offset="1" stop-color="#58aef2"/></linearGradient>
+ <linearGradient id="silver" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ffffff"/><stop offset=".42" stop-color="#e5edf7"/><stop offset=".72" stop-color="#aab9ca"/><stop offset="1" stop-color="#f8fbff"/></linearGradient>
+ <linearGradient id="metal" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#dce5ef"/><stop offset=".5" stop-color="#ffffff"/><stop offset="1" stop-color="#8c9aab"/></linearGradient>
+ <linearGradient id="bar" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#65c8ff"/><stop offset="1" stop-color="#2997f0"/></linearGradient>
+ <filter id="shadow" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur in="SourceAlpha" stdDeviation="12"/><feOffset dy="10"/><feComponentTransfer><feFuncA type="linear" slope=".2"/></feComponentTransfer><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+ <filter id="soft" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="22"/></filter>
+ <clipPath id="filmClip"><rect x="520" y="156" width="188" height="128" rx="23"/></clipPath>
+</defs>
+<rect width="1280" height="800" fill="url(#bg)"/>
+<ellipse cx="642" cy="230" rx="245" ry="215" fill="#dcecff" opacity=".38" filter="url(#soft)"/>
+<path d="M-80 250 C145 180 210 28 365 -55" fill="none" stroke="#ffffff" stroke-width="7" opacity=".78"/>
+<path d="M-40 700 C180 580 315 610 500 670" fill="none" stroke="#ffffff" stroke-width="3" opacity=".75"/>
+<path d="M850 820 C930 630 1080 535 1320 490" fill="none" stroke="#ffffff" stroke-width="5" opacity=".8"/>
+<path d="M1020 -30 C1110 110 1170 190 1310 260" fill="none" stroke="#dce8f8" stroke-width="2" opacity=".55"/>
+<rect x="1150" y="22" width="104" height="42" rx="21" fill="url(#glass)" stroke="#c9d7e8" stroke-width="1.5" filter="url(#shadow)"/>
+<text x="1202" y="50" text-anchor="middle" font-family="Noto Sans CJK SC, sans-serif" font-size="22" fill="#43546b">V1.214</text>
+<g filter="url(#shadow)">
+ <rect x="493" y="60" width="294" height="282" rx="55" fill="url(#glass)" stroke="#ffffff" stroke-width="3"/>
+ <rect x="499" y="66" width="282" height="270" rx="49" fill="none" stroke="#d8e5f5" stroke-width="2"/>
+ <ellipse cx="640" cy="333" rx="150" ry="17" fill="#8fb8e8" opacity=".13" filter="url(#soft)"/>
+ <ellipse cx="645" cy="225" rx="185" ry="68" transform="rotate(-19 645 225)" fill="none" stroke="#8bcaff" stroke-width="3" opacity=".5"/>
+ <g transform="rotate(-15 650 120)">
+  <rect x="588" y="94" width="145" height="37" rx="7" fill="url(#silver)" stroke="#8194ac" stroke-width="2"/>
+  <path d="M603 96 L626 96 L646 129 L623 129 Z M650 96 L673 96 L693 129 L670 129 Z M697 96 L720 96 L733 118 L733 129 L714 129 Z" fill="#71839a"/>
+  <path d="M603 96 L626 96 M650 96 L673 96 M697 96 L720 96" stroke="#ffffff" stroke-width="3" opacity=".8"/>
+ </g>
+ <g transform="rotate(12 750 180)">
+  <rect x="701" y="126" width="111" height="93" rx="13" fill="url(#silver)" stroke="#ffffff" stroke-width="4"/>
+  <rect x="710" y="135" width="93" height="75" rx="8" fill="#8fc5f4" opacity=".58" stroke="#6ba9e7" stroke-width="2"/>
+  <circle cx="780" cy="153" r="10" fill="#f7fbff" stroke="#8fbce9" stroke-width="2"/>
+  <path d="M718 197 L744 170 L761 190 L773 178 L796 202" fill="none" stroke="#f8fcff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+ </g>
+ <rect x="520" y="156" width="188" height="128" rx="23" fill="url(#blue)" stroke="#ffffff" stroke-width="4"/>
+ <g clip-path="url(#filmClip)">
+  <rect x="527" y="163" width="174" height="114" rx="18" fill="none" stroke="#a9e2ff" stroke-width="2"/>
+  <g fill="#e9f7ff" opacity=".95">
+   <rect x="535" y="173" width="15" height="15" rx="4"/><rect x="535" y="199" width="15" height="15" rx="4"/>
+   <rect x="535" y="225" width="15" height="15" rx="4"/><rect x="535" y="251" width="15" height="15" rx="4"/>
+  </g>
+  <path d="M600 191 Q600 184 608 188 L650 214 Q659 220 650 226 L608 252 Q600 257 600 248 Z" fill="#ffffff" stroke="#d9f2ff" stroke-width="3"/>
+ </g>
+ <g transform="rotate(-18 711 278)">
+  <rect x="647" y="246" width="146" height="75" rx="18" fill="url(#silver)" stroke="#ffffff" stroke-width="3"/>
+  <rect x="621" y="269" width="52" height="48" rx="5" fill="url(#metal)" stroke="#8292a6" stroke-width="2"/>
+  <rect x="629" y="279" width="12" height="8" rx="1" fill="#263447"/>
+  <rect x="651" y="279" width="12" height="8" rx="1" fill="#263447"/>
+  <path d="M705 273 v-12 m0 0 l-9 7 m9 -7 l9 7 M705 273 l-13 10 m13 -10 l13 10" fill="none" stroke="#74869c" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="705" cy="273" r="4" fill="#74869c"/><circle cx="692" cy="283" r="4" fill="#74869c"/><circle cx="718" cy="283" r="4" fill="#74869c"/>
+ </g>
+</g>
+<text x="640" y="438" text-anchor="middle" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="62" font-weight="700" letter-spacing="1" fill="#1f2c3b">USB自动播放播放器</text>
+<text x="640" y="490" text-anchor="middle" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="31" letter-spacing="5" fill="#65758b">视频 · 图片 · 自动循环播放</text>
+<text x="640" y="568" text-anchor="middle" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="25" fill="#26364a">正在启动应用...</text>
+<rect x="323" y="592" width="625" height="20" rx="10" fill="#dce4ef" stroke="#c8d4e4" stroke-width="1"/>
+<rect x="324" y="593" width="425" height="18" rx="9" fill="url(#bar)"/>
+<text x="968" y="612" font-family="Arial, sans-serif" font-size="25" fill="#26364a">68%</text>
+</svg>
