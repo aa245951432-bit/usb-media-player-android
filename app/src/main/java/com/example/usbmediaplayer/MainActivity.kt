@@ -1405,7 +1405,7 @@ class MainActivity: Activity() {
   if(!durationAlreadyChecked) durationGroup.check(customRadioId)
   content.addView(durationGroup)
   val customSeconds=EditText(this).apply {
-   inputType=android.text.InputType.TYPE_CLASS_NUMBER; singleLine=true
+   inputType=android.text.InputType.TYPE_CLASS_NUMBER; setSingleLine(true)
    hint="输入秒数（1–86400）"
    setText(if(durationAlreadyChecked) "" else ((currentImageDuration+999L)/1000L).toString())
    visibility=if(durationAlreadyChecked) View.GONE else View.VISIBLE
