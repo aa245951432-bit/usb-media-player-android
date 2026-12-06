@@ -363,7 +363,16 @@ class MainActivity: Activity() {
     settings.allowFileAccess=true
     webViewClient=object:android.webkit.WebViewClient() {
      override fun onPageFinished(view:android.webkit.WebView?,url:String?) {
-      handler.postDelayed({ dismissSplash() },1300L)
+      // onPageFinished is delivered on the main thread after onCreate's
+      // synchronous initialization work has returned to the event loop.
+      handler.post { dismissSplash() }
+     }
+     override fun onReceivedError(
+      view:android.webkit.WebView?,
+      request:android.webkit.WebResourceRequest?,
+      error:android.webkit.WebResourceError?
+     ) {
+      if(request?.isForMainFrame==true) handler.post { dismissSplash() }
      }
     }
     loadUrl("file:///android_asset/startup_splash.svg")
@@ -371,7 +380,7 @@ class MainActivity: Activity() {
    splash=webView
    decor.addView(webView,android.view.ViewGroup.LayoutParams(-1,-1))
    webView.bringToFront()
-   handler.postDelayed({ dismissSplash() },3000L)
+   // Safety fallback only; normal dismissal is tied to successful local page loading.\n   handler.postDelayed({ dismissSplash() },10000L)
   } catch(e:Exception) {
    android.util.Log.e("UsbPlayer","Startup splash could not be loaded",e)
   }
