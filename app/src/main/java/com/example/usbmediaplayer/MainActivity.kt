@@ -689,6 +689,8 @@ class MainActivity: Activity() {
       if(path!=lastUsbPath) {
        lastUsbPath=path
        scheduleUsbCopy(root)
+      } else if(!copying && pendingUsbRoot==null && pendingUsbUri==null) {
+       setStatus("U盘已连接",false)
       }
      }
     } catch(e:Exception) {
