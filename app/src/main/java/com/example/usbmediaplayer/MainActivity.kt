@@ -1619,7 +1619,7 @@ class MainActivity: Activity() {
   }
   root.addView(panel,FrameLayout.LayoutParams(-1,-1).apply {
    gravity=Gravity.CENTER
-   setMargins(dp(34),dp(22),dp(34),dp(22))
+   setMargins(dp(14),dp(10),dp(14),dp(10))
   })
 
   val header=LinearLayout(this).apply {
