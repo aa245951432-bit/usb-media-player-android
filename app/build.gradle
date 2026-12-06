@@ -2,6 +2,12 @@ plugins { id 'com.android.application'; id 'org.jetbrains.kotlin.android' }
 android {
  namespace 'com.example.usbmediaplayer'
  signingConfigs {
+  debugStable {
+   storeFile file("${System.getProperty('user.home')}/.android/debug.keystore")
+   storePassword "android"
+   keyAlias "androiddebugkey"
+   keyPassword "android"
+  }
   release {
    storeFile file("release-key.jks")
    storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
@@ -11,6 +17,9 @@ android {
  }
  compileSdk 34
  buildTypes {
+  debug {
+   signingConfig signingConfigs.debugStable
+  }
   release {
    signingConfig signingConfigs.release
    minifyEnabled false
