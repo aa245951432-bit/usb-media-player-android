@@ -1399,7 +1399,6 @@ class MainActivity: Activity() {
    gravity=Gravity.CENTER
    background=roundedBackground(false,12)
    isClickable=true
-   setOnClickListener { (root.parent as? android.view.ViewGroup)?.let { }; }
   }
   header.addView(back,LinearLayout.LayoutParams(dp(58),dp(50)))
   val heading=textView("▶  播放设置",25f,navy,true).apply { gravity=Gravity.CENTER }
@@ -1599,6 +1598,7 @@ class MainActivity: Activity() {
     setOnClickListener { action() }
    }
   }
+  lateinit var dialog:AlertDialog
   val saveButton=footerButton("▣  保存设置",true) {
    val durationMs=if(selectedDurationMs==-1L) {
     val seconds=customSeconds.text.toString().trim().toLongOrNull()
@@ -1648,7 +1648,7 @@ class MainActivity: Activity() {
   footer.addView(cancelButton,LinearLayout.LayoutParams(0,dp(62),1f).apply { marginStart=dp(8) })
   panel.addView(footer,LinearLayout.LayoutParams(-1,dp(70)))
 
-  val dialog=AlertDialog.Builder(this).setView(root).create()
+  dialog=AlertDialog.Builder(this).setView(root).create()
   back.setOnClickListener { dialog.dismiss() }
   dialog.setOnShowListener {
    dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
