@@ -20,8 +20,8 @@ android {
   applicationId 'com.example.usbmediaplayer'
   minSdk 23
   targetSdk 28
-  versionCode 203
-  versionName '1.203' // Settings version display and update history
+  versionCode 204
+  versionName '1.204' // Full-screen stage and continuous playback fixes
  }
  compileOptions {
   sourceCompatibility JavaVersion.VERSION_17
