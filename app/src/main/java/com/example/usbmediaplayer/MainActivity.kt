@@ -1446,7 +1446,7 @@ class MainActivity: Activity() {
   val header=LinearLayout(this).apply {
    orientation=LinearLayout.HORIZONTAL
    gravity=Gravity.CENTER_VERTICAL
-   setPadding(dp(4),0,dp(4),dp(7))
+   setPadding(dp(4),0,dp(4),dp(3))
   }
   val back=textView("‹",34f,navy,true).apply {
    gravity=Gravity.CENTER
@@ -1476,7 +1476,7 @@ class MainActivity: Activity() {
    val card=LinearLayout(this).apply {
     orientation=LinearLayout.HORIZONTAL
     gravity=Gravity.CENTER_VERTICAL
-    setPadding(dp(12),dp(6),dp(12),dp(6))
+    setPadding(dp(12),dp(3),dp(12),dp(3))
     background=glassCard()
    }
    val left=LinearLayout(this).apply {
@@ -1497,7 +1497,7 @@ class MainActivity: Activity() {
    card.addView(right,LinearLayout.LayoutParams(0,-1,1f))
    build(right)
    rows.addView(card,LinearLayout.LayoutParams(-1,dp(height)).apply {
-    bottomMargin=dp(7)
+    bottomMargin=dp(5)
    })
   }
 
@@ -1525,7 +1525,7 @@ class MainActivity: Activity() {
      setPadding(dp(4),0,dp(4),0)
     }
     buttons.add(option.second to button)
-    group.addView(button,LinearLayout.LayoutParams(0,dp(44),1f).apply {
+    group.addView(button,LinearLayout.LayoutParams(0,dp(40),1f).apply {
      if(index>0) marginStart=dp(6)
     })
     button.setOnClickListener { applyChoice(option.second) }
@@ -1539,7 +1539,7 @@ class MainActivity: Activity() {
   val contentChoices=makeChoiceGroup(listOf("混合播放" to 0L,"仅视频" to 1L,"仅图片" to 2L),selectedContentMode) {
    selectedContentMode=it.toInt().toLong()
   }
-  addSettingRow("播放内容","content",54) { it.addView(contentChoices.first,LinearLayout.LayoutParams(-1,dp(48))) }
+  addSettingRow("播放内容","content",54) { it.addView(contentChoices.first,LinearLayout.LayoutParams(-1,dp(40))) }
 
   var selectedVideoMode=currentVideoMode.toLong()
   val videoChoices=makeChoiceGroup(listOf("单个循环" to 0L,"顺序循环" to 1L,"随机循环" to 2L),selectedVideoMode) {
@@ -1577,16 +1577,16 @@ class MainActivity: Activity() {
    override fun afterTextChanged(s:android.text.Editable?) {}
   })
   addSettingRow("图片播放设置","image",86) { right ->
-   right.addView(durationChoices.first,LinearLayout.LayoutParams(-1,dp(44)))
+   right.addView(durationChoices.first,LinearLayout.LayoutParams(-1,dp(36)))
    val customLine=LinearLayout(this).apply {
     orientation=LinearLayout.HORIZONTAL
     gravity=Gravity.CENTER_VERTICAL
-    setPadding(0,dp(4),0,0)
+    setPadding(0,dp(2),0,0)
    }
-   customLine.addView(textView("自定义时间：",14f,navy,true),LinearLayout.LayoutParams(dp(112),dp(38)))
-   customLine.addView(customSeconds,LinearLayout.LayoutParams(dp(150),dp(38)))
-   customLine.addView(textView("  秒",14f,navy),LinearLayout.LayoutParams(dp(48),dp(38)))
-   right.addView(customLine,LinearLayout.LayoutParams(-1,dp(42)))
+   customLine.addView(textView("自定义时间：",14f,navy,true),LinearLayout.LayoutParams(dp(112),dp(32)))
+   customLine.addView(customSeconds,LinearLayout.LayoutParams(dp(150),dp(32)))
+   customLine.addView(textView("  秒",14f,navy),LinearLayout.LayoutParams(dp(48),dp(32)))
+   right.addView(customLine,LinearLayout.LayoutParams(-1,dp(38)))
   }
 
   val volumePercent=if(maxVolume>0) (savedVolume*100/maxVolume).coerceIn(0,100) else 70
@@ -1623,7 +1623,7 @@ class MainActivity: Activity() {
 
   val bootSwitch=Switch(this).apply {
    isChecked=bootEnabled
-   text="开机自动启动播放器"
+   text=""
    textSize=16f
    setTextColor(navy)
   }
@@ -1633,14 +1633,14 @@ class MainActivity: Activity() {
    descriptions.addView(textView("开机自动启动播放器",16f,navy,true))
    descriptions.addView(textView("设备重启后自动恢复上次播放设置",12f,mutedNavy))
    line.addView(descriptions,LinearLayout.LayoutParams(0,-1,1f))
-   line.addView(bootSwitch,LinearLayout.LayoutParams(dp(100),dp(48)))
-   right.addView(line,LinearLayout.LayoutParams(-1,dp(52)))
+   line.addView(bootSwitch,LinearLayout.LayoutParams(dp(72),dp(42)))
+   right.addView(line,LinearLayout.LayoutParams(-1,dp(44)))
   }
 
   val footer=LinearLayout(this).apply {
    orientation=LinearLayout.HORIZONTAL
    gravity=Gravity.CENTER
-   setPadding(dp(4),dp(5),dp(4),0)
+   setPadding(dp(4),dp(3),dp(4),0)
   }
   fun footerButton(title:String,primary:Boolean,action:()->Unit):TextView {
    return textView(title,18f,if(primary) Color.WHITE else navy,true).apply {
@@ -1696,9 +1696,9 @@ class MainActivity: Activity() {
    Toast.makeText(this,"已恢复默认值，点击保存设置生效",Toast.LENGTH_SHORT).show()
   }
   val cancelButton=footerButton("取消",false) { dialog?.dismiss() }
-  footer.addView(saveButton,LinearLayout.LayoutParams(0,dp(54),1.15f).apply { marginEnd=dp(8) })
-  footer.addView(resetButton,LinearLayout.LayoutParams(0,dp(54),1f).apply { marginStart=dp(4); marginEnd=dp(4) })
-  footer.addView(cancelButton,LinearLayout.LayoutParams(0,dp(54),1f).apply { marginStart=dp(8) })
+  footer.addView(saveButton,LinearLayout.LayoutParams(0,dp(52),1.15f).apply { marginEnd=dp(8) })
+  footer.addView(resetButton,LinearLayout.LayoutParams(0,dp(52),1f).apply { marginStart=dp(4); marginEnd=dp(4) })
+  footer.addView(cancelButton,LinearLayout.LayoutParams(0,dp(52),1f).apply { marginStart=dp(8) })
   panel.addView(footer,LinearLayout.LayoutParams(-1,dp(60)))
 
   val settingsDialog=AlertDialog.Builder(this).setView(root).create()
