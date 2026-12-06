@@ -88,6 +88,59 @@ private class LandscapeBackdropView(context:Context):View(context) {
  private fun dp(v:Int)=(v*resources.displayMetrics.density+0.5f).toInt()
 }
 
+
+private class SettingsIconView(context:Context,private val kind:String,private val tint:Int):View(context) {
+ private val paint=Paint(Paint.ANTI_ALIAS_FLAG).apply {
+  color=tint; style=Paint.Style.STROKE; strokeWidth=3.2f
+  strokeCap=Paint.Cap.ROUND; strokeJoin=Paint.Join.ROUND
+ }
+ private val fill=Paint(Paint.ANTI_ALIAS_FLAG).apply { color=tint; style=Paint.Style.FILL }
+ override fun onDraw(canvas:Canvas) {
+  super.onDraw(canvas)
+  val side=minOf(width,height).toFloat()
+  if(side<=0f) return
+  val save=canvas.save()
+  canvas.translate((width-side)/2f,(height-side)/2f)
+  canvas.scale(side/48f,side/48f)
+  when(kind) {
+   "content" -> {
+    canvas.drawRoundRect(8f,7f,40f,41f,5f,5f,paint)
+    canvas.drawLine(14f,16f,26f,16f,paint)
+    canvas.drawLine(14f,24f,34f,24f,paint)
+    canvas.drawLine(14f,32f,24f,32f,paint)
+    canvas.drawPath(Path().apply { moveTo(30f,29f); lineTo(39f,34f); lineTo(30f,39f); close() },fill)
+   }
+   "video" -> {
+    canvas.drawRoundRect(6f,10f,42f,38f,4f,4f,paint)
+    canvas.drawLine(13f,10f,13f,38f,paint); canvas.drawLine(35f,10f,35f,38f,paint)
+    for(y in 15..33 step 6) { canvas.drawLine(7f,y.toFloat(),12f,y.toFloat(),paint); canvas.drawLine(36f,y.toFloat(),41f,y.toFloat(),paint) }
+    canvas.drawPath(Path().apply { moveTo(21f,17f); lineTo(31f,24f); lineTo(21f,31f); close() },fill)
+   }
+   "image" -> {
+    canvas.drawRoundRect(5f,8f,43f,40f,4f,4f,paint)
+    canvas.drawCircle(32f,17f,4f,paint)
+    canvas.drawPath(Path().apply { moveTo(9f,35f); lineTo(19f,23f); lineTo(25f,30f); lineTo(31f,24f); lineTo(40f,35f) },paint)
+   }
+   "repeat" -> {
+    val r=android.graphics.RectF(9f,10f,39f,38f)
+    canvas.drawArc(r,205f,145f,false,paint); canvas.drawArc(r,25f,145f,false,paint)
+    canvas.drawPath(Path().apply { moveTo(8f,8f); lineTo(8f,18f); lineTo(17f,16f); close() },fill)
+    canvas.drawPath(Path().apply { moveTo(40f,40f); lineTo(40f,30f); lineTo(31f,32f); close() },fill)
+   }
+   "volume" -> {
+    canvas.drawPath(Path().apply { moveTo(7f,19f); lineTo(15f,19f); lineTo(25f,11f); lineTo(25f,37f); lineTo(15f,29f); lineTo(7f,29f); close() },fill)
+    canvas.drawArc(android.graphics.RectF(20f,13f,37f,35f),-58f,116f,false,paint)
+    canvas.drawArc(android.graphics.RectF(17f,7f,44f,41f),-58f,116f,false,paint)
+   }
+   "power" -> {
+    canvas.drawArc(android.graphics.RectF(9f,10f,39f,40f),-48f,276f,false,paint)
+    canvas.drawLine(24f,5f,24f,25f,paint)
+   }
+  }
+  canvas.restoreToCount(save)
+ }
+}
+
 class MainActivity: Activity() {
  private val picker=42
  private val worker=Executors.newSingleThreadExecutor()
@@ -1400,16 +1453,16 @@ class MainActivity: Activity() {
    background=roundedBackground(false,12)
    isClickable=true
   }
-  header.addView(back,LinearLayout.LayoutParams(dp(58),dp(50)))
-  val heading=textView("▶  播放设置",25f,navy,true).apply { gravity=Gravity.CENTER }
-  header.addView(heading,LinearLayout.LayoutParams(0,dp(54),1f))
+  header.addView(back,LinearLayout.LayoutParams(dp(52),dp(44)))
+  val heading=textView("播放设置",25f,navy,true).apply { gravity=Gravity.CENTER }
+  header.addView(heading,LinearLayout.LayoutParams(0,dp(48),1f))
   val gear=textView("⚙",27f,navy,true).apply {
    gravity=Gravity.CENTER
    background=roundedBackground(false,12)
   }
   gear.setOnClickListener { showVersionHistory() }
-  header.addView(gear,LinearLayout.LayoutParams(dp(58),dp(50)))
-  panel.addView(header,LinearLayout.LayoutParams(-1,dp(58)))
+  header.addView(gear,LinearLayout.LayoutParams(dp(52),dp(44)))
+  panel.addView(header,LinearLayout.LayoutParams(-1,dp(52)))
 
   val scroll=ScrollView(this).apply {
    isFillViewport=false
@@ -1430,11 +1483,11 @@ class MainActivity: Activity() {
     orientation=LinearLayout.HORIZONTAL
     gravity=Gravity.CENTER_VERTICAL
    }
-   left.addView(textView(symbol,25f,navy,true).apply { gravity=Gravity.CENTER },
-    LinearLayout.LayoutParams(dp(42),-1))
+   left.addView(SettingsIconView(this,symbol,navy),
+    LinearLayout.LayoutParams(dp(38),-1))
    left.addView(textView(title,17f,navy,true),
     LinearLayout.LayoutParams(0,-1,1f))
-   card.addView(left,LinearLayout.LayoutParams(dp(205),-1))
+   card.addView(left,LinearLayout.LayoutParams(dp(180),-1))
    card.addView(View(this).apply { setBackgroundColor(Color.argb(115,45,90,180)) },
     LinearLayout.LayoutParams(dp(1),dp(42)).apply { marginStart=dp(5); marginEnd=dp(12) })
    val right=LinearLayout(this).apply {
@@ -1483,16 +1536,16 @@ class MainActivity: Activity() {
   }
 
   var selectedContentMode=currentContentMode.toLong()
-  val contentChoices=makeChoiceGroup(listOf("▶  混合播放" to 0L,"▣  仅视频" to 1L,"▧  仅图片" to 2L),selectedContentMode) {
+  val contentChoices=makeChoiceGroup(listOf("混合播放" to 0L,"仅视频" to 1L,"仅图片" to 2L),selectedContentMode) {
    selectedContentMode=it.toInt().toLong()
   }
-  addSettingRow("播放内容","▣",68) { it.addView(contentChoices.first,LinearLayout.LayoutParams(-1,dp(48))) }
+  addSettingRow("播放内容","content",54) { it.addView(contentChoices.first,LinearLayout.LayoutParams(-1,dp(48))) }
 
   var selectedVideoMode=currentVideoMode.toLong()
-  val videoChoices=makeChoiceGroup(listOf("①  单个循环" to 0L,"⇄  顺序循环" to 1L,"⤨  随机循环" to 2L),selectedVideoMode) {
+  val videoChoices=makeChoiceGroup(listOf("单个循环" to 0L,"顺序循环" to 1L,"随机循环" to 2L),selectedVideoMode) {
    selectedVideoMode=it.toInt().toLong()
   }
-  addSettingRow("视频播放模式","⟳",68) { it.addView(videoChoices.first,LinearLayout.LayoutParams(-1,dp(48))) }
+  addSettingRow("视频播放模式","repeat",54) { it.addView(videoChoices.first,LinearLayout.LayoutParams(-1,dp(48))) }
 
   val presetDurations=listOf("5秒" to 5000L,"10秒" to 10000L,"15秒" to 15000L,"30秒" to 30000L,"60秒" to 60000L)
   var selectedDurationMs=if(presetDurations.any { it.second==currentImageDuration }) currentImageDuration else -1L
@@ -1523,7 +1576,7 @@ class MainActivity: Activity() {
    }
    override fun afterTextChanged(s:android.text.Editable?) {}
   })
-  addSettingRow("图片播放设置","▧",112) { right ->
+  addSettingRow("图片播放设置","image",86) { right ->
    right.addView(durationChoices.first,LinearLayout.LayoutParams(-1,dp(44)))
    val customLine=LinearLayout(this).apply {
     orientation=LinearLayout.HORIZONTAL
@@ -1557,9 +1610,9 @@ class MainActivity: Activity() {
    setTextColor(navy)
    isChecked=savedMuted
   }
-  addSettingRow("音量设置","◖",62) { right ->
+  addSettingRow("音量设置","volume",50) { right ->
    val line=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER_VERTICAL }
-   line.addView(textView("◖",23f,navy,true),LinearLayout.LayoutParams(dp(42),dp(44)))
+   line.addView(SettingsIconView(this,"volume",navy),LinearLayout.LayoutParams(dp(38),dp(40)))
    line.addView(volumeSeek,LinearLayout.LayoutParams(0,dp(44),1f))
    line.addView(volumeLabel,LinearLayout.LayoutParams(dp(55),dp(44)))
    line.addView(View(this).apply { setBackgroundColor(Color.argb(115,45,90,180)) },
@@ -1574,7 +1627,7 @@ class MainActivity: Activity() {
    textSize=16f
    setTextColor(navy)
   }
-  addSettingRow("设备启动","⏻",70) { right ->
+  addSettingRow("设备启动","power",54) { right ->
    val line=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER_VERTICAL }
    val descriptions=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; gravity=Gravity.CENTER_VERTICAL }
    descriptions.addView(textView("开机自动启动播放器",16f,navy,true))
@@ -1599,7 +1652,7 @@ class MainActivity: Activity() {
    }
   }
   var dialog:AlertDialog?=null
-  val saveButton=footerButton("▣  保存设置",true) {
+  val saveButton=footerButton("保存设置",true) {
    val durationMs=if(selectedDurationMs==-1L) {
     val seconds=customSeconds.text.toString().trim().toLongOrNull()
     if(seconds==null || seconds<1L || seconds>86400L) {
@@ -1631,7 +1684,7 @@ class MainActivity: Activity() {
    if(items.isNotEmpty()) startCategory(when(selectedContentMode.toInt()) { 1 -> "video"; 2 -> "image"; else -> "all" })
    else setStatus("播放设置已保存，等待媒体资料",false)
   }
-  val resetButton=footerButton("⟲  恢复默认",false) {
+  val resetButton=footerButton("恢复默认",false) {
    contentChoices.second(0L)
    videoChoices.second(1L)
    durationChoices.second(10000L)
@@ -1642,11 +1695,11 @@ class MainActivity: Activity() {
    bootSwitch.isChecked=true
    Toast.makeText(this,"已恢复默认值，点击保存设置生效",Toast.LENGTH_SHORT).show()
   }
-  val cancelButton=footerButton("✕  取消",false) { dialog?.dismiss() }
-  footer.addView(saveButton,LinearLayout.LayoutParams(0,dp(62),1.15f).apply { marginEnd=dp(8) })
-  footer.addView(resetButton,LinearLayout.LayoutParams(0,dp(62),1f).apply { marginStart=dp(4); marginEnd=dp(4) })
-  footer.addView(cancelButton,LinearLayout.LayoutParams(0,dp(62),1f).apply { marginStart=dp(8) })
-  panel.addView(footer,LinearLayout.LayoutParams(-1,dp(70)))
+  val cancelButton=footerButton("取消",false) { dialog?.dismiss() }
+  footer.addView(saveButton,LinearLayout.LayoutParams(0,dp(54),1.15f).apply { marginEnd=dp(8) })
+  footer.addView(resetButton,LinearLayout.LayoutParams(0,dp(54),1f).apply { marginStart=dp(4); marginEnd=dp(4) })
+  footer.addView(cancelButton,LinearLayout.LayoutParams(0,dp(54),1f).apply { marginStart=dp(8) })
+  panel.addView(footer,LinearLayout.LayoutParams(-1,dp(60)))
 
   val settingsDialog=AlertDialog.Builder(this).setView(root).create()
   dialog=settingsDialog
