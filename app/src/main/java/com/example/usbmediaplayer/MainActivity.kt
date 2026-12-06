@@ -1001,16 +1001,55 @@ class MainActivity: Activity() {
    play()
   }
  }
+ private fun getInstalledVersionName():String {
+  return try {
+   @Suppress("DEPRECATION")
+   packageManager.getPackageInfo(packageName,0).versionName ?: "未知"
+  } catch(e:Exception) {
+   android.util.Log.w("UsbPlayer","Unable to read app version",e)
+   "未知"
+  }
+ }
+
+ private fun showVersionHistory() {
+  val history=try {
+   assets.open("version_history.txt").bufferedReader(Charsets.UTF_8).use { it.readText() }
+  } catch(e:Exception) {
+   android.util.Log.e("UsbPlayer","Version history could not be loaded",e)
+   "更新记录暂时无法读取。"
+  }
+  val versionText=TextView(this).apply {
+   text="当前安装版本：V"+getInstalledVersionName()+"\n\n"+history
+   textSize=16f
+   setTextColor(Color.rgb(25,43,76))
+   setPadding(dp(18),dp(12),dp(18),dp(12))
+   setLineSpacing(dp(4).toFloat(),1.0f)
+   setTextIsSelectable(true)
+  }
+  val scroll=ScrollView(this).apply {
+   isFillViewport=true
+   addView(versionText,ScrollView.LayoutParams(-1,-2))
+  }
+  AlertDialog.Builder(this)
+   .setTitle("版本信息与更新记录")
+   .setView(scroll,dp(8),dp(4),dp(8),dp(4))
+   .setPositiveButton("关闭",null)
+   .show()
+ }
+
  private fun showPlaybackSettings() {
   val modes=arrayOf("视频和图片混合循环播放","仅播放视频","仅播放图片")
   val current=getSharedPreferences("player",0).getInt("mode",0)
+  val version="V"+getInstalledVersionName()
   AlertDialog.Builder(this)
    .setTitle("播放设置")
+   .setMessage("当前版本："+version)
    .setSingleChoiceItems(modes,current) { dialog,which ->
     getSharedPreferences("player",0).edit().putInt("mode",which).apply()
     dialog.dismiss()
     startCategory(when(which) { 1 -> "video"; 2 -> "image"; else -> "all" })
    }
+   .setNeutralButton("版本信息 / 更新记录") { _,_ -> showVersionHistory() }
    .setNegativeButton("取消",null)
    .show()
  }
