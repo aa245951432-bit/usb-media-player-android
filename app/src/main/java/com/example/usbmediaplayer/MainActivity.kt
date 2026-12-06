@@ -1347,127 +1347,314 @@ class MainActivity: Activity() {
   val currentContentMode=prefs.getInt("mode",0).coerceIn(0,2)
   val currentVideoMode=prefs.getInt("videoPlaybackMode",1).coerceIn(0,2)
   val currentImageDuration=prefs.getLong("imageDurationMs",10000L).coerceIn(1000L,86400000L)
-  val content=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(dp(18),dp(10),dp(18),dp(16)) }
-  fun addSection(title:String,description:String?=null) {
-   content.addView(TextView(this).apply {
-    text=title; textSize=18f; setTextColor(Color.rgb(17,55,105))
-    setTypeface(Typeface.DEFAULT,Typeface.BOLD); setPadding(0,dp(9),0,dp(3))
-   },LinearLayout.LayoutParams(-1,-2))
-   if(description!=null) content.addView(TextView(this).apply {
-    text=description; textSize=12f; setTextColor(Color.rgb(100,115,135)); setPadding(0,0,0,dp(4))
-   },LinearLayout.LayoutParams(-1,-2))
-  }
-  fun addDivider() {
-   content.addView(View(this).apply { setBackgroundColor(Color.rgb(220,228,238)) },
-    LinearLayout.LayoutParams(-1,dp(1)).apply { topMargin=dp(7); bottomMargin=dp(5) })
-  }
-  fun addRadio(group:RadioGroup,title:String,value:Long,checked:Boolean) {
-   val radio=RadioButton(this).apply {
-    id=View.generateViewId(); text=title; tag=value; textSize=15f
-    setTextColor(Color.rgb(35,52,76)); isChecked=checked; setPadding(0,dp(2),0,dp(2))
+  val bootEnabled=prefs.getBoolean("bootAutoStart",true)
+
+  val navy=Color.rgb(18,48,105)
+  val mutedNavy=Color.rgb(74,101,151)
+  fun roundedBackground(selected:Boolean, radius:Int=12):GradientDrawable {
+   return GradientDrawable(GradientDrawable.Orientation.TL_BR,
+    if(selected) intArrayOf(Color.rgb(45,165,255),Color.rgb(0,83,239))
+    else intArrayOf(Color.rgb(250,253,255),Color.rgb(192,216,255))).apply {
+     cornerRadius=dp(radius).toFloat()
+     setStroke(dp(1),if(selected) Color.rgb(255,255,255) else Color.rgb(220,235,255))
    }
-   group.addView(radio,RadioGroup.LayoutParams(-1,-2))
-   if(checked) group.check(radio.id)
+  }
+  fun glassCard():GradientDrawable=GradientDrawable(GradientDrawable.Orientation.TL_BR,
+   intArrayOf(Color.argb(224,242,248,255),Color.argb(196,201,222,255))).apply {
+   cornerRadius=dp(15).toFloat()
+   setStroke(dp(1),Color.argb(210,255,255,255))
+  }
+  fun textView(text:String,size:Float,color:Int,bold:Boolean=false):TextView=TextView(this).apply {
+   this.text=text
+   textSize=size
+   setTextColor(color)
+   gravity=Gravity.CENTER_VERTICAL
+   if(bold) setTypeface(Typeface.DEFAULT,Typeface.BOLD)
   }
 
-  addSection("播放内容","选择本次自动播放的媒体范围")
-  val contentGroup=RadioGroup(this).apply { orientation=RadioGroup.VERTICAL }
-  addRadio(contentGroup,"混合播放（视频和图片）",0L,currentContentMode==0)
-  addRadio(contentGroup,"仅播放视频",1L,currentContentMode==1)
-  addRadio(contentGroup,"仅播放图片",2L,currentContentMode==2)
-  content.addView(contentGroup)
-
-  addDivider()
-  addSection("视频播放设置","以下模式在“仅播放视频”时生效；混合播放按文件名顺序轮播")
-  val videoGroup=RadioGroup(this).apply { orientation=RadioGroup.VERTICAL }
-  addRadio(videoGroup,"单个视频循环（当前视频不断重播）",0L,currentVideoMode==0)
-  addRadio(videoGroup,"列表顺序循环（依次播放全部视频）",1L,currentVideoMode==1)
-  addRadio(videoGroup,"随机循环（随机播放，尽量避免连续重复）",2L,currentVideoMode==2)
-  content.addView(videoGroup)
-
-  addDivider()
-  addSection("图片播放设置","每张图片显示到设定时间后自动切换下一项")
-  val durationOptions=listOf("5秒" to 5000L,"10秒" to 10000L,"15秒" to 15000L,"30秒" to 30000L,"60秒" to 60000L,"1分钟" to 60000L,"5分钟" to 300000L,"10分钟" to 600000L,"15分钟" to 900000L)
-  val durationGroup=RadioGroup(this).apply { orientation=RadioGroup.VERTICAL }
-  var durationAlreadyChecked=false
-  durationOptions.forEach { option ->
-   val checked=!durationAlreadyChecked && option.second==currentImageDuration
-   if(checked) durationAlreadyChecked=true
-   addRadio(durationGroup,option.first,option.second,checked)
+  val root=FrameLayout(this).apply {
+   background=GradientDrawable(GradientDrawable.Orientation.TL_BR,
+    intArrayOf(Color.rgb(0,42,173),Color.rgb(68,62,211),Color.rgb(105,42,201)))
+   setPadding(dp(10),dp(10),dp(10),dp(10))
   }
-  val customRadioId=View.generateViewId()
-  val customRadio=RadioButton(this).apply {
-   id=customRadioId; text="自定义时间"; tag=-1L; textSize=15f
-   setTextColor(Color.rgb(35,52,76)); setPadding(0,dp(2),0,dp(2))
+  val panel=LinearLayout(this).apply {
+   orientation=LinearLayout.VERTICAL
+   setPadding(dp(12),dp(10),dp(12),dp(10))
+   background=GradientDrawable(GradientDrawable.Orientation.TL_BR,
+    intArrayOf(Color.argb(226,218,235,255),Color.argb(206,164,194,255))).apply {
+     cornerRadius=dp(23).toFloat()
+     setStroke(dp(2),Color.argb(235,255,255,255))
+   }
   }
-  durationGroup.addView(customRadio,RadioGroup.LayoutParams(-1,-2))
-  if(!durationAlreadyChecked) durationGroup.check(customRadioId)
-  content.addView(durationGroup)
+  root.addView(panel,FrameLayout.LayoutParams(-1,-1).apply {
+   setMargins(dp(8),dp(8),dp(8),dp(8))
+  })
+
+  val header=LinearLayout(this).apply {
+   orientation=LinearLayout.HORIZONTAL
+   gravity=Gravity.CENTER_VERTICAL
+   setPadding(dp(4),0,dp(4),dp(7))
+  }
+  val back=textView("‹",34f,navy,true).apply {
+   gravity=Gravity.CENTER
+   background=roundedBackground(false,12)
+   isClickable=true
+   setOnClickListener { (root.parent as? android.view.ViewGroup)?.let { }; }
+  }
+  header.addView(back,LinearLayout.LayoutParams(dp(58),dp(50)))
+  val heading=textView("▶  播放设置",25f,navy,true).apply { gravity=Gravity.CENTER }
+  header.addView(heading,LinearLayout.LayoutParams(0,dp(54),1f))
+  val gear=textView("⚙",27f,navy,true).apply {
+   gravity=Gravity.CENTER
+   background=roundedBackground(false,12)
+  }
+  gear.setOnClickListener { showVersionHistory() }
+  header.addView(gear,LinearLayout.LayoutParams(dp(58),dp(50)))
+  panel.addView(header,LinearLayout.LayoutParams(-1,dp(58)))
+
+  val scroll=ScrollView(this).apply {
+   isFillViewport=false
+   isVerticalScrollBarEnabled=false
+  }
+  val rows=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL }
+  scroll.addView(rows,android.view.ViewGroup.LayoutParams(-1,-2))
+  panel.addView(scroll,LinearLayout.LayoutParams(-1,0,1f))
+
+  fun addSettingRow(title:String,symbol:String,height:Int,build:(LinearLayout)->Unit) {
+   val card=LinearLayout(this).apply {
+    orientation=LinearLayout.HORIZONTAL
+    gravity=Gravity.CENTER_VERTICAL
+    setPadding(dp(12),dp(6),dp(12),dp(6))
+    background=glassCard()
+   }
+   val left=LinearLayout(this).apply {
+    orientation=LinearLayout.HORIZONTAL
+    gravity=Gravity.CENTER_VERTICAL
+   }
+   left.addView(textView(symbol,25f,navy,true).apply { gravity=Gravity.CENTER },
+    LinearLayout.LayoutParams(dp(42),-1))
+   left.addView(textView(title,17f,navy,true),
+    LinearLayout.LayoutParams(0,-1,1f))
+   card.addView(left,LinearLayout.LayoutParams(dp(205),-1))
+   card.addView(View(this).apply { setBackgroundColor(Color.argb(115,45,90,180)) },
+    LinearLayout.LayoutParams(dp(1),dp(42)).apply { marginStart=dp(5); marginEnd=dp(12) })
+   val right=LinearLayout(this).apply {
+    orientation=LinearLayout.VERTICAL
+    gravity=Gravity.CENTER_VERTICAL
+   }
+   card.addView(right,LinearLayout.LayoutParams(0,-1,1f))
+   build(right)
+   rows.addView(card,LinearLayout.LayoutParams(-1,dp(height)).apply {
+    bottomMargin=dp(7)
+   })
+  }
+
+  fun makeChoiceGroup(options:List<Pair<String,Long>>,initial:Long,onSelect:(Long)->Unit):Pair<LinearLayout,(Long)->Unit> {
+   val group=LinearLayout(this).apply {
+    orientation=LinearLayout.HORIZONTAL
+    gravity=Gravity.CENTER_VERTICAL
+   }
+   val buttons=mutableListOf<Pair<Long,TextView>>()
+   fun applyChoice(value:Long) {
+    buttons.forEach { item ->
+     val selected=item.first==value
+     item.second.background=roundedBackground(selected,12)
+     item.second.setTextColor(if(selected) Color.WHITE else navy)
+     item.second.setTypeface(Typeface.DEFAULT,Typeface.BOLD)
+     item.second.text=if(selected) "✓  "+(options.firstOrNull { it.second==item.first }?.first ?: "") else (options.firstOrNull { it.second==item.first }?.first ?: "")
+    }
+    onSelect(value)
+   }
+   options.forEachIndexed { index,option ->
+    val button=textView(option.first,15f,navy,true).apply {
+     gravity=Gravity.CENTER
+     isClickable=true
+     isFocusable=true
+     setPadding(dp(4),0,dp(4),0)
+    }
+    buttons.add(option.second to button)
+    group.addView(button,LinearLayout.LayoutParams(0,dp(44),1f).apply {
+     if(index>0) marginStart=dp(6)
+    })
+    button.setOnClickListener { applyChoice(option.second) }
+   }
+   val selector:(Long)->Unit={value -> applyChoice(value)}
+   selector(initial)
+   return Pair(group,selector)
+  }
+
+  var selectedContentMode=currentContentMode.toLong()
+  val contentChoices=makeChoiceGroup(listOf("▶  混合播放" to 0L,"▣  仅视频" to 1L,"▧  仅图片" to 2L),selectedContentMode) {
+   selectedContentMode=it.toInt().toLong()
+  }
+  addSettingRow("播放内容","▣",68) { it.addView(contentChoices.first,LinearLayout.LayoutParams(-1,dp(48))) }
+
+  var selectedVideoMode=currentVideoMode.toLong()
+  val videoChoices=makeChoiceGroup(listOf("①  单个循环" to 0L,"⇄  顺序循环" to 1L,"⤨  随机循环" to 2L),selectedVideoMode) {
+   selectedVideoMode=it.toInt().toLong()
+  }
+  addSettingRow("视频播放模式","⟳",68) { it.addView(videoChoices.first,LinearLayout.LayoutParams(-1,dp(48))) }
+
+  val presetDurations=listOf("5秒" to 5000L,"10秒" to 10000L,"15秒" to 15000L,"30秒" to 30000L,"60秒" to 60000L)
+  var selectedDurationMs=if(presetDurations.any { it.second==currentImageDuration }) currentImageDuration else -1L
   val customSeconds=EditText(this).apply {
-   inputType=android.text.InputType.TYPE_CLASS_NUMBER; setSingleLine(true)
-   hint="输入秒数（1–86400）"
-   setText(if(durationAlreadyChecked) "" else ((currentImageDuration+999L)/1000L).toString())
-   visibility=if(durationAlreadyChecked) View.GONE else View.VISIBLE
-   setPadding(dp(12),dp(7),dp(12),dp(7))
-   background=GradientDrawable().apply { setColor(Color.rgb(247,250,255)); cornerRadius=dp(8).toFloat(); setStroke(dp(1),Color.rgb(180,198,220)) }
+   inputType=android.text.InputType.TYPE_CLASS_NUMBER
+   setSingleLine(true)
+   textSize=16f
+   setTextColor(navy)
+   setHintTextColor(mutedNavy)
+   hint="输入秒数"
+   setText(((currentImageDuration+999L)/1000L).toString())
+   gravity=Gravity.CENTER_VERTICAL
+   setPadding(dp(12),0,dp(10),0)
+   background=GradientDrawable().apply {
+    setColor(Color.rgb(248,251,255))
+    cornerRadius=dp(10).toFloat()
+    setStroke(dp(1),Color.rgb(150,180,225))
+   }
   }
-  content.addView(customSeconds,LinearLayout.LayoutParams(-1,dp(48)).apply { topMargin=dp(4) })
-  durationGroup.setOnCheckedChangeListener { group,checkedId ->
-   val selected=group.findViewById<RadioButton>(checkedId)
-   customSeconds.visibility=if((selected?.tag as? Long)==-1L) View.VISIBLE else View.GONE
+  val durationChoices=makeChoiceGroup(presetDurations,selectedDurationMs) {
+   selectedDurationMs=it
+  }
+  customSeconds.addTextChangedListener(object:android.text.TextWatcher {
+   override fun beforeTextChanged(s:CharSequence?,start:Int,count:Int,after:Int) {}
+   override fun onTextChanged(s:CharSequence?,start:Int,before:Int,count:Int) {
+    selectedDurationMs=-1L
+    durationChoices.second(-1L)
+   }
+   override fun afterTextChanged(s:android.text.Editable?) {}
+  })
+  addSettingRow("图片播放设置","▧",112) { right ->
+   right.addView(durationChoices.first,LinearLayout.LayoutParams(-1,dp(44)))
+   val customLine=LinearLayout(this).apply {
+    orientation=LinearLayout.HORIZONTAL
+    gravity=Gravity.CENTER_VERTICAL
+    setPadding(0,dp(4),0,0)
+   }
+   customLine.addView(textView("自定义时间：",14f,navy,true),LinearLayout.LayoutParams(dp(112),dp(38)))
+   customLine.addView(customSeconds,LinearLayout.LayoutParams(dp(150),dp(38)))
+   customLine.addView(textView("  秒",14f,navy),LinearLayout.LayoutParams(dp(48),dp(38)))
+   right.addView(customLine,LinearLayout.LayoutParams(-1,dp(42)))
   }
 
-  addDivider()
-  addSection("视频音量设置","调整视频播放音量，静音状态会自动保存")
-  val volumeLabel=TextView(this).apply { text="音量：$savedVolume / $maxVolume"; textSize=14f; setTextColor(Color.rgb(35,52,76)) }
-  content.addView(volumeLabel)
-  val volumeSeek=SeekBar(this).apply { max=maxVolume; progress=savedVolume }
+  val volumePercent=if(maxVolume>0) (savedVolume*100/maxVolume).coerceIn(0,100) else 70
+  val volumeLabel=textView("$volumePercent%",15f,navy,true).apply { gravity=Gravity.CENTER }
+  val volumeSeek=SeekBar(this).apply {
+   max=100
+   progress=volumePercent
+   progressTintList=android.content.res.ColorStateList.valueOf(Color.rgb(20,112,255))
+   thumbTintList=android.content.res.ColorStateList.valueOf(Color.WHITE)
+  }
   volumeSeek.setOnSeekBarChangeListener(object:SeekBar.OnSeekBarChangeListener {
    override fun onStartTrackingTouch(seekBar:SeekBar?) {}
    override fun onStopTrackingTouch(seekBar:SeekBar?) {}
-   override fun onProgressChanged(seekBar:SeekBar?,progress:Int,fromUser:Boolean) { volumeLabel.text="音量：$progress / $maxVolume" }
-  })
-  content.addView(volumeSeek,LinearLayout.LayoutParams(-1,dp(42)))
-  val muteCheck=CheckBox(this).apply { text="静音播放"; textSize=15f; setTextColor(Color.rgb(35,52,76)); isChecked=savedMuted }
-  content.addView(muteCheck)
-
-  addDivider()
-  addSection("设备启动","开机自动启动播放器，并恢复本地资料后继续播放（当前已启用）")
-  content.addView(TextView(this).apply {
-   text="设置会自动保存。设备重启后将按上次选择的播放模式继续播放。"
-   textSize=13f; setTextColor(Color.rgb(75,95,120)); setPadding(0,0,0,dp(6))
-  })
-
-  val scroll=ScrollView(this).apply { isFillViewport=true; addView(content,android.view.ViewGroup.LayoutParams(-1,-2)) }
-  val dialog=AlertDialog.Builder(this).setTitle("播放设置").setView(scroll)
-   .setPositiveButton("保存设置",null)
-   .setNeutralButton("版本信息 / 更新记录") { _,_ -> showVersionHistory() }
-   .setNegativeButton("取消",null).create()
-  dialog.setOnShowListener {
-   dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-    val selectedContent=contentGroup.findViewById<RadioButton>(contentGroup.checkedRadioButtonId)?.tag as? Long
-    val selectedVideo=videoGroup.findViewById<RadioButton>(videoGroup.checkedRadioButtonId)?.tag as? Long
-    val selectedDuration=durationGroup.findViewById<RadioButton>(durationGroup.checkedRadioButtonId)?.tag as? Long
-    val durationMs=if(selectedDuration==-1L) {
-     val seconds=customSeconds.text.toString().trim().toLongOrNull()
-     if(seconds==null || seconds<1L || seconds>86400L) {
-      customSeconds.error="请输入1到86400之间的秒数"
-      Toast.makeText(this,"自定义图片时间无效",Toast.LENGTH_SHORT).show()
-      return@setOnClickListener
-     }
-     seconds*1000L
-    } else selectedDuration ?: 10000L
-    val contentMode=(selectedContent ?: currentContentMode.toLong()).toInt()
-    val videoMode=(selectedVideo ?: currentVideoMode.toLong()).toInt()
-    val volume=volumeSeek.progress.coerceIn(0,maxVolume)
-    val muted=muteCheck.isChecked
-    prefs.edit().putInt("mode",contentMode).putInt("videoPlaybackMode",videoMode)
-     .putLong("imageDurationMs",durationMs).putInt("musicVolume",volume).putBoolean("muted",muted).apply()
-    applyAudioSettings(volume,muted)
-    dialog.dismiss()
-    if(items.isNotEmpty()) startCategory(when(contentMode) { 1 -> "video"; 2 -> "image"; else -> "all" })
-    else setStatus("播放设置已保存，等待媒体资料",false)
+   override fun onProgressChanged(seekBar:SeekBar?,progress:Int,fromUser:Boolean) {
+    volumeLabel.text="$progress%"
    }
+  })
+  val muteSwitch=Switch(this).apply {
+   text="静音"
+   textSize=15f
+   setTextColor(navy)
+   isChecked=savedMuted
+  }
+  addSettingRow("音量设置","◖",62) { right ->
+   val line=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER_VERTICAL }
+   line.addView(textView("◖",23f,navy,true),LinearLayout.LayoutParams(dp(42),dp(44)))
+   line.addView(volumeSeek,LinearLayout.LayoutParams(0,dp(44),1f))
+   line.addView(volumeLabel,LinearLayout.LayoutParams(dp(55),dp(44)))
+   line.addView(View(this).apply { setBackgroundColor(Color.argb(115,45,90,180)) },
+    LinearLayout.LayoutParams(dp(1),dp(38)).apply { marginStart=dp(6); marginEnd=dp(8) })
+   line.addView(muteSwitch,LinearLayout.LayoutParams(dp(105),dp(48)))
+   right.addView(line,LinearLayout.LayoutParams(-1,dp(48)))
+  }
+
+  val bootSwitch=Switch(this).apply {
+   isChecked=bootEnabled
+   text="开机自动启动播放器"
+   textSize=16f
+   setTextColor(navy)
+  }
+  addSettingRow("设备启动","⏻",70) { right ->
+   val line=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER_VERTICAL }
+   val descriptions=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; gravity=Gravity.CENTER_VERTICAL }
+   descriptions.addView(textView("开机自动启动播放器",16f,navy,true))
+   descriptions.addView(textView("设备重启后自动恢复上次播放设置",12f,mutedNavy))
+   line.addView(descriptions,LinearLayout.LayoutParams(0,-1,1f))
+   line.addView(bootSwitch,LinearLayout.LayoutParams(dp(100),dp(48)))
+   right.addView(line,LinearLayout.LayoutParams(-1,dp(52)))
+  }
+
+  val footer=LinearLayout(this).apply {
+   orientation=LinearLayout.HORIZONTAL
+   gravity=Gravity.CENTER
+   setPadding(dp(4),dp(5),dp(4),0)
+  }
+  fun footerButton(title:String,primary:Boolean,action:()->Unit):TextView {
+   return textView(title,18f,if(primary) Color.WHITE else navy,true).apply {
+    gravity=Gravity.CENTER
+    background=roundedBackground(primary,14)
+    isClickable=true
+    isFocusable=true
+    setOnClickListener { action() }
+   }
+  }
+  val saveButton=footerButton("▣  保存设置",true) {
+   val durationMs=if(selectedDurationMs==-1L) {
+    val seconds=customSeconds.text.toString().trim().toLongOrNull()
+    if(seconds==null || seconds<1L || seconds>86400L) {
+     customSeconds.error="请输入1到86400之间的秒数"
+     Toast.makeText(this,"自定义图片时间请输入1到86400秒",Toast.LENGTH_SHORT).show()
+     return@footerButton
+    }
+    seconds*1000L
+   } else selectedDurationMs
+   val volume=(volumeSeek.progress*maxVolume/100f).toInt().coerceIn(0,maxVolume)
+   val muted=muteSwitch.isChecked
+   val autoStart=bootSwitch.isChecked
+   prefs.edit().putInt("mode",selectedContentMode.toInt())
+    .putInt("videoPlaybackMode",selectedVideoMode.toInt())
+    .putLong("imageDurationMs",durationMs)
+    .putInt("musicVolume",volume)
+    .putBoolean("muted",muted)
+    .putBoolean("bootAutoStart",autoStart).apply()
+   applyAudioSettings(volume,muted)
+   try {
+    val component=android.content.ComponentName(this,StartupReceiver::class.java)
+    packageManager.setComponentEnabledSetting(component,
+     if(autoStart) PackageManager.COMPONENT_ENABLED_STATE_ENABLED else PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+     PackageManager.DONT_KILL_APP)
+   } catch(e:Exception) {
+    android.util.Log.e("UsbPlayer","Unable to update startup setting",e)
+   }
+   dialog.dismiss()
+   if(items.isNotEmpty()) startCategory(when(selectedContentMode.toInt()) { 1 -> "video"; 2 -> "image"; else -> "all" })
+   else setStatus("播放设置已保存，等待媒体资料",false)
+  }
+  val resetButton=footerButton("⟲  恢复默认",false) {
+   contentChoices.second(0L)
+   videoChoices.second(1L)
+   durationChoices.second(10000L)
+   customSeconds.setText("10")
+   durationChoices.second(10000L)
+   volumeSeek.progress=70
+   muteSwitch.isChecked=false
+   bootSwitch.isChecked=true
+   Toast.makeText(this,"已恢复默认值，点击保存设置生效",Toast.LENGTH_SHORT).show()
+  }
+  val cancelButton=footerButton("✕  取消",false) { dialog.dismiss() }
+  footer.addView(saveButton,LinearLayout.LayoutParams(0,dp(62),1.15f).apply { marginEnd=dp(8) })
+  footer.addView(resetButton,LinearLayout.LayoutParams(0,dp(62),1f).apply { marginStart=dp(4); marginEnd=dp(4) })
+  footer.addView(cancelButton,LinearLayout.LayoutParams(0,dp(62),1f).apply { marginStart=dp(8) })
+  panel.addView(footer,LinearLayout.LayoutParams(-1,dp(70)))
+
+  val dialog=AlertDialog.Builder(this).setView(root).create()
+  back.setOnClickListener { dialog.dismiss() }
+  dialog.setOnShowListener {
+   dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
+   dialog.window?.setLayout(WindowManager.LayoutParams.MATCH_PARENT,WindowManager.LayoutParams.MATCH_PARENT)
+   dialog.window?.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+   dialog.window?.setDimAmount(0.18f)
   }
   dialog.show()
  }
