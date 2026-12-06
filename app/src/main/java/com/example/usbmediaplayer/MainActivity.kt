@@ -294,8 +294,8 @@ class MainActivity: Activity() {
   }
   headerPanel.addView(logo,LinearLayout.LayoutParams(dp(76),dp(66)).apply { marginEnd=dp(20) })
   val heading=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; gravity=Gravity.CENTER_VERTICAL }
-  heading.addView(label("U盘多媒体播放器",29f,Color.rgb(8,35,94),true))
-  heading.addView(label("本地播放 · U盘自动更新 · 离线运行",14f,Color.rgb(20,52,112)))
+  heading.addView(label("U盘多媒体播放器",29f,white,true).apply { setShadowLayer(dp(4).toFloat(),0f,dp(2).toFloat(),Color.rgb(0,25,75)) })
+  heading.addView(label("本地播放 · U盘自动更新 · 离线运行",14f,Color.rgb(245,250,255)).apply { setShadowLayer(dp(3).toFloat(),0f,dp(1).toFloat(),Color.rgb(0,25,75)) })
   headerPanel.addView(heading,LinearLayout.LayoutParams(0,-1,1f))
   val clock=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; gravity=Gravity.CENTER }
   clock.addView(label(java.text.SimpleDateFormat("HH:mm",java.util.Locale.getDefault()).format(java.util.Date()),29f,white,true).apply { gravity=Gravity.CENTER })
@@ -341,8 +341,8 @@ class MainActivity: Activity() {
   }
   val heroTitle=label("▶",54f,white,true).apply { gravity=Gravity.CENTER }
   idlePanel.addView(heroTitle,LinearLayout.LayoutParams(-1,dp(58)))
-  idlePanel.addView(label("多媒体展示播放系统",31f,white,true).apply { gravity=Gravity.CENTER },LinearLayout.LayoutParams(-1,dp(48)))
-  idlePanel.addView(label("插入U盘即可自动更新媒体内容",14f,Color.rgb(225,240,255)).apply { gravity=Gravity.CENTER })
+  idlePanel.addView(label("多媒体展示播放系统",31f,white,true).apply { gravity=Gravity.CENTER; setShadowLayer(dp(5).toFloat(),0f,dp(2).toFloat(),Color.rgb(0,20,65)) },LinearLayout.LayoutParams(-1,dp(48)))
+  idlePanel.addView(label("插入U盘即可自动更新媒体内容",14f,Color.rgb(255,255,255)).apply { gravity=Gravity.CENTER; setShadowLayer(dp(4).toFloat(),0f,dp(2).toFloat(),Color.rgb(0,20,65)) })
   val film=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER; setPadding(dp(12),dp(8),dp(12),dp(8)) }
   val filmColors=intArrayOf(Color.rgb(255,155,48),Color.rgb(20,180,240),Color.rgb(245,110,160),Color.rgb(65,120,220),Color.rgb(220,130,230),Color.rgb(45,160,220))
   for(i in 0..5) {
