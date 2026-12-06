@@ -317,12 +317,14 @@ class MainActivity: Activity() {
   rootPanel.addView(statusPanel,LinearLayout.LayoutParams(-1,dp(58)).apply { topMargin=dp(4); bottomMargin=dp(8) })
 
   stagePanel=FrameLayout(this).apply {
-   background=GradientDrawable().apply {
-    setColor(Color.argb(96,5,24,58))
+   // Keep the mountain wallpaper visible: no opaque fill on the stage container.
+   setBackgroundColor(Color.TRANSPARENT)
+   foreground=GradientDrawable().apply {
+    setColor(Color.TRANSPARENT)
     cornerRadius=dp(22).toFloat()
     setStroke(dp(2),Color.argb(235,255,255,255))
    }
-   clipToOutline=true
+   clipToOutline=false
   }
   image=ImageView(this).apply { scaleType=ImageView.ScaleType.CENTER_CROP; visibility=View.GONE }
   video=CropVideoView(this).apply {
@@ -796,7 +798,14 @@ class MainActivity: Activity() {
    buttons.visibility=View.VISIBLE
    categoryButtons.visibility=View.VISIBLE
    rootPanel.setPadding(dp(12),dp(10),dp(12),dp(10))
-   stagePanel.background=GradientDrawable().apply { setColor(Color.argb(72,5,24,58)); cornerRadius=dp(22).toFloat(); setStroke(dp(2),Color.argb(235,255,255,255)) }
+   // Returning to the menu must not paint a dark fill over the wallpaper.
+   stagePanel.setBackgroundColor(Color.TRANSPARENT)
+   stagePanel.foreground=GradientDrawable().apply {
+    setColor(Color.TRANSPARENT)
+    cornerRadius=dp(22).toFloat()
+    setStroke(dp(2),Color.argb(235,255,255,255))
+   }
+   stagePanel.clipToOutline=false
   }
  }
 
