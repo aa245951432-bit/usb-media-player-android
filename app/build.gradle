@@ -29,8 +29,8 @@ android {
   applicationId 'com.example.usbmediaplayer'
   minSdk 23
   targetSdk 28
-  versionCode 217
-  versionName '1.217' // Settings version display, media error hints and boot diagnostics
+  versionCode 218
+  versionName '1.218' // Settings header version badge
  }
  compileOptions {
   sourceCompatibility JavaVersion.VERSION_17
