@@ -265,6 +265,8 @@ class MainActivity: Activity() {
    if(missing.isNotEmpty()) requestPermissions(missing.toTypedArray(),77)
   }
   setStatus("等待插入U盘",false)
+  // Restore the last successful local copy before checking whether the USB drive is still attached.
+  restoreCachedMediaOnStartup()
  }
 
  private fun dp(v:Int)= (v*resources.displayMetrics.density+0.5f).toInt()
@@ -702,7 +704,8 @@ class MainActivity: Activity() {
         }
        }
        if(lastUsbPath==null && pendingUsbRoot==null && pendingUsbUri==null) {
-        setStatus("等待插入U盘",false)
+        if(items.isNotEmpty()) setStatus("已恢复本地资料，等待U盘",false)
+        else setStatus("等待插入U盘",false)
        }
        return@runOnUiThread
       }
@@ -841,20 +844,54 @@ class MainActivity: Activity() {
  private fun replaceWithFreshCopy(dest:File, copier:(File)->CopyStats):CopyStats {
   val staging=File(filesDir,"USB内容_新副本")
   val backup=File(filesDir,"USB内容_旧副本")
-  deleteRecursively(staging)
-  deleteRecursively(backup)
+
+  // Recover the previous good copy if the app was interrupted between the two directory renames.
+  if(!dest.exists() && backup.exists() && !backup.renameTo(dest)) {
+   error("上次资料备份恢复失败，已停止覆盖")
+  }
+  if(staging.exists()) deleteRecursively(staging)
+  if(backup.exists()) deleteRecursively(backup)
   if(!staging.mkdirs() && !staging.isDirectory) error("无法创建临时复制目录")
+
   try {
    val copied=copier(staging)
+   val stagedStats=countMediaFiles(staging)
+   // Never replace a valid previous copy with an empty or incomplete USB scan.
+   if(copied.total==0 || stagedStats.total==0) {
+    error("U盘中没有找到可复制的视频或图片，已保留上次资料")
+   }
+   if(stagedStats!=copied) {
+    error("复制文件数量校验失败，已保留上次资料")
+   }
+
    if(dest.exists() && !dest.renameTo(backup)) error("无法备份设备旧资料")
    if(!staging.renameTo(dest)) {
     if(backup.exists()) backup.renameTo(dest)
     error("无法切换到本次U盘资料")
    }
-   deleteRecursively(backup)
+
+   val installedStats=countMediaFiles(dest)
+   if(installedStats!=copied) {
+    val failed=File(filesDir,"USB内容_校验失败")
+    if(failed.exists()) deleteRecursively(failed)
+    if(!dest.renameTo(failed)) error("新资料校验失败，旧资料备份仍保留")
+    if(backup.exists() && !backup.renameTo(dest)) {
+     error("新资料校验失败，无法恢复旧资料；旧资料备份仍保留")
+    }
+    deleteRecursively(failed)
+    error("新资料校验失败，已恢复上次资料")
+   }
+
+   // The new copy is verified. Failure to remove an obsolete backup must not invalidate it.
+   try { if(backup.exists()) deleteRecursively(backup) }
+   catch(e:Exception) { android.util.Log.w("UsbPlayer","Verified copy installed; old backup cleanup deferred",e) }
+   android.util.Log.i("UsbPlayer","Verified USB copy: videos=${copied.videos}, images=${copied.images}, path=${dest.absolutePath}")
    return copied
   } catch(e:Exception) {
-   deleteRecursively(staging)
+   if(staging.exists()) {
+    try { deleteRecursively(staging) }
+    catch(cleanup:Exception) { android.util.Log.w("UsbPlayer","Unable to clean incomplete staging folder",cleanup) }
+   }
    if(!dest.exists() && backup.exists()) backup.renameTo(dest)
    throw e
   }
@@ -1059,6 +1096,34 @@ class MainActivity: Activity() {
   imagePaused=false
   setPlaybackMode(false)
   setStatus("已返回主菜单",false)
+ }
+
+ private fun countMediaFiles(root:File):CopyStats {
+  val videoExt=setOf("mp4","m4v","3gp","webm","mkv","avi","mov")
+  val imageExt=setOf("jpg","jpeg","png","bmp","gif","webp")
+  var videos=0
+  var images=0
+  if(root.exists() && root.isDirectory) {
+   root.walkTopDown().filter { it.isFile }.forEach { file ->
+    when(file.extension.toLowerCase(java.util.Locale.ROOT)) {
+     in videoExt -> videos++
+     in imageExt -> images++
+    }
+   }
+  }
+  return CopyStats(videos,images)
+ }
+
+ private fun restoreCachedMediaOnStartup() {
+  val base=File(filesDir,"USB内容")
+  val cached=countMediaFiles(base)
+  if(cached.total==0) {
+   updateMediaCounts(0,0)
+   android.util.Log.i("UsbPlayer","No cached local media to restore")
+   return
+  }
+  android.util.Log.i("UsbPlayer","Restoring cached media after app restart: videos=${cached.videos}, images=${cached.images}, path=${base.absolutePath}")
+  scanAndPlay()
  }
 
  private fun scanAndPlay() {
