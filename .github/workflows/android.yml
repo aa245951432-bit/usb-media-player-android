@@ -16,7 +16,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.android/debug.keystore
-          key: usb-player-debug-signing-v1
+          key: usb-player-debug-signing-v2
       - name: Create signing key on first run
         run: |
           mkdir -p ~/.android
