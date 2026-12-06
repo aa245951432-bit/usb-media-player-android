@@ -13,7 +13,7 @@ android {
  buildTypes {
   debug {
    // Keep the V1.213 preview installable beside the stable V1.212 app.
-   applicationIdSuffix '.preview213'
+   applicationIdSuffix '.preview214'
   }
   release {
    signingConfig signingConfigs.release
@@ -24,8 +24,8 @@ android {
   applicationId 'com.example.usbmediaplayer'
   minSdk 23
   targetSdk 28
-  versionCode 213
-  versionName '1.213' // Advertising player settings and mixed media playback
+  versionCode 214
+  versionName '1.214' // Advertising player settings and mixed media playback
  }
  compileOptions {
   sourceCompatibility JavaVersion.VERSION_17
