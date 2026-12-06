@@ -13,7 +13,7 @@ android {
  buildTypes {
   debug {
    // Keep the V1.213 preview installable beside the stable V1.212 app.
-   applicationIdSuffix '.preview'
+   applicationIdSuffix '.preview213'
   }
   release {
    signingConfig signingConfigs.release
