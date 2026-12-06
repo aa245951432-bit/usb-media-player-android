@@ -10,6 +10,7 @@
  <filter id="shadow" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur in="SourceAlpha" stdDeviation="12"/><feOffset dy="10"/><feComponentTransfer><feFuncA type="linear" slope=".2"/></feComponentTransfer><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter>
  <filter id="soft" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="22"/></filter>
  <clipPath id="filmClip"><rect x="520" y="156" width="188" height="128" rx="23"/></clipPath>
+ <clipPath id="progressClip"><rect x="323" y="592" width="625" height="20" rx="10"/></clipPath>
 </defs>
 <rect width="1280" height="800" fill="url(#bg)"/>
 <ellipse cx="642" cy="230" rx="245" ry="215" fill="#dcecff" opacity=".38" filter="url(#soft)"/>
@@ -18,7 +19,7 @@
 <path d="M850 820 C930 630 1080 535 1320 490" fill="none" stroke="#ffffff" stroke-width="5" opacity=".8"/>
 <path d="M1020 -30 C1110 110 1170 190 1310 260" fill="none" stroke="#dce8f8" stroke-width="2" opacity=".55"/>
 <rect x="1150" y="22" width="104" height="42" rx="21" fill="url(#glass)" stroke="#c9d7e8" stroke-width="1.5" filter="url(#shadow)"/>
-<text x="1202" y="50" text-anchor="middle" font-family="Noto Sans CJK SC, sans-serif" font-size="22" fill="#43546b">V1.214</text>
+<text x="1202" y="50" text-anchor="middle" font-family="Noto Sans CJK SC, sans-serif" font-size="22" fill="#43546b">V1.216</text>
 <g filter="url(#shadow)">
  <rect x="493" y="60" width="294" height="282" rx="55" fill="url(#glass)" stroke="#ffffff" stroke-width="3"/>
  <rect x="499" y="66" width="282" height="270" rx="49" fill="none" stroke="#d8e5f5" stroke-width="2"/>
@@ -55,8 +56,12 @@
 </g>
 <text x="640" y="438" text-anchor="middle" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="62" font-weight="700" letter-spacing="1" fill="#1f2c3b">USB自动播放播放器</text>
 <text x="640" y="490" text-anchor="middle" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="31" letter-spacing="5" fill="#65758b">视频 · 图片 · 自动循环播放</text>
-<text x="640" y="568" text-anchor="middle" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="25" fill="#26364a">正在启动应用...</text>
+<text x="640" y="568" text-anchor="middle" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="25" fill="#26364a">正在初始化播放器，请稍候...</text>
 <rect x="323" y="592" width="625" height="20" rx="10" fill="#dce4ef" stroke="#c8d4e4" stroke-width="1"/>
-<rect x="324" y="593" width="425" height="18" rx="9" fill="url(#bar)"/>
-<text x="968" y="612" font-family="Arial, sans-serif" font-size="25" fill="#26364a">68%</text>
+<g clip-path="url(#progressClip)">
+ <rect x="323" y="593" width="170" height="18" rx="9" fill="url(#bar)">
+  <animate attributeName="x" values="153;948" dur="1.6s" repeatCount="indefinite"/>
+ </rect>
+</g>
+<text x="968" y="612" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="20" fill="#65758b">请稍候</text>
 </svg>
