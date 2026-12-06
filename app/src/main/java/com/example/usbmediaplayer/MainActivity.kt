@@ -111,7 +111,6 @@ class MainActivity: Activity() {
  private var imagePaused=false
  private var playbackGeneration=0
  private var consecutivePlaybackErrors=0
- private var isPlaybackRoot=false
  private lateinit var rootPanel:LinearLayout
  private val items=mutableListOf<File>()
  private val activeItems=mutableListOf<File>()
@@ -185,12 +184,15 @@ class MainActivity: Activity() {
  private val orange=Color.rgb(54,151,226)
  private val usbAttachReceiver=object:BroadcastReceiver() {
   override fun onReceive(context:Context?,intent:Intent?) {
-   if(intent?.action==android.hardware.usb.UsbManager.ACTION_USB_DEVICE_ATTACHED) {
-    usbAttachDetectionPending=true
-    usbAttachRetryCount=0
-    handler.removeCallbacks(usbAttachRetry)
-    setStatus("检测到USB设备，正在识别U盘…",true)
-    handler.postDelayed(usbAttachRetry,700)
+   when(intent?.action) {
+    android.hardware.usb.UsbManager.ACTION_USB_DEVICE_ATTACHED -> {
+     usbAttachDetectionPending=true
+     usbAttachRetryCount=0
+     handler.removeCallbacks(usbAttachRetry)
+     setStatus("检测到USB设备，正在识别U盘…",true)
+     handler.postDelayed(usbAttachRetry,700)
+    }
+    android.hardware.usb.UsbManager.ACTION_USB_DEVICE_DETACHED -> clearUsbConnectionSession()
    }
   }
  }
@@ -207,15 +209,13 @@ class MainActivity: Activity() {
        catch(e:Exception) { android.util.Log.e("UsbPlayer","USB mount detection failed",e); setStatus("U盘检测失败，请点击重新扫描",false) }
       },800)
      }
-     Intent.ACTION_MEDIA_EJECT, Intent.ACTION_MEDIA_UNMOUNTED -> {
-      usbAttachDetectionPending=false
-      handler.removeCallbacks(usbAttachRetry)
-      handler.removeCallbacks(autoCopyCountdown)
-      pendingUsbRoot=null
-      pendingUsbUri=null
-      lastUsbPath=null
-      getSharedPreferences("usb",0).edit().remove("lastCopiedUsbPath").apply()
-      showUsbRemovedMessage()
+     Intent.ACTION_MEDIA_EJECT, Intent.ACTION_MEDIA_REMOVED -> {
+      clearUsbConnectionSession()
+     }
+     // MEDIA_UNMOUNTED may be part of a mount transition on some Android 6
+     // vendor ROMs. Do not clear the inserted-drive session on this alone.
+     Intent.ACTION_MEDIA_UNMOUNTED -> {
+      android.util.Log.i("UsbPlayer","Volume unmounted transition; USB session retained")
      }
     }
    } catch(e:Exception) {
@@ -599,6 +599,18 @@ class MainActivity: Activity() {
   return String.format("%02d:%02d",seconds/60,seconds%60)
  }
 
+ private fun clearUsbConnectionSession() {
+  usbAttachDetectionPending=false
+  handler.removeCallbacks(usbAttachRetry)
+  handler.removeCallbacks(autoCopyCountdown)
+  pendingUsbRoot=null
+  pendingUsbUri=null
+  lastUsbPath=null
+  getSharedPreferences("usb",0).edit().remove("lastCopiedUsbPath").apply()
+  if(!copying) setStatus("U盘已移除，等待重新插入",false)
+  showUsbRemovedMessage()
+ }
+
  private fun showUsbRemovedMessage() {
   runOnUiThread {
    handler.removeCallbacks(hideUsbRemoved)
@@ -650,7 +662,10 @@ class MainActivity: Activity() {
   }
   if(!usbAttachReceiverRegistered) {
    try {
-    registerReceiver(usbAttachReceiver,IntentFilter(android.hardware.usb.UsbManager.ACTION_USB_DEVICE_ATTACHED))
+    registerReceiver(usbAttachReceiver,IntentFilter().apply {
+     addAction(android.hardware.usb.UsbManager.ACTION_USB_DEVICE_ATTACHED)
+     addAction(android.hardware.usb.UsbManager.ACTION_USB_DEVICE_DETACHED)
+    })
     usbAttachReceiverRegistered=true
    } catch(e:Exception) { android.util.Log.w("UsbPlayer","USB attach receiver unavailable",e) }
   }
@@ -767,12 +782,16 @@ class MainActivity: Activity() {
  }
 
  private fun scheduleUsbCopy(root:File) {
+  val mountedPath=try { root.canonicalPath } catch (_:Exception) { root.absolutePath }
+  // One automatic copy per physical insertion. Duplicate attach/mount events
+  // and Activity-start checks for the same path are ignored.
+  if(mountedPath==lastUsbPath) return
+  usbAttachDetectionPending=false
+  handler.removeCallbacks(usbAttachRetry)
   handler.removeCallbacks(autoCopyCountdown)
   pendingUsbUri=null
   pendingUsbRoot=root
-  // Remember the mounted path so duplicate mount events do not restart
-  // the 10-second automatic-copy countdown for the same drive.
-  lastUsbPath=try { root.canonicalPath } catch (_:Exception) { root.absolutePath }
+  lastUsbPath=mountedPath
   usbCountdownSeconds=10
   setStatus("已检测到U盘，10秒后自动覆盖复制…",true)
   handler.postDelayed(autoCopyCountdown,1000)
@@ -987,14 +1006,14 @@ class MainActivity: Activity() {
    stagePanel.setBackgroundColor(Color.BLACK)
    stagePanel.foreground=null
    stagePanel.clipToOutline=false
-   // Detach the player stage from the home-page LinearLayout and make it the
-   // Activity's actual content view. This removes reserved header/footer space
-   // instead of relying on a weighted child to imitate full-screen playback.
-   if(!isPlaybackRoot) {
-    rootPanel.removeView(stagePanel)
-    setContentView(stagePanel,FrameLayout.LayoutParams(-1,-1))
-    isPlaybackRoot=true
-   }
+   // Keep VideoView attached to its original parent/window. Reparenting the
+   // SurfaceView-backed VideoView can leave a black surface on Android 6 ROMs.
+   val lp=stagePanel.layoutParams as LinearLayout.LayoutParams
+   lp.width=-1
+   lp.height=-1
+   lp.weight=0f
+   lp.bottomMargin=0
+   stagePanel.layoutParams=lp
   } else {
    hiddenMenuHotspot.visibility=View.GONE
    handler.removeCallbacks(hideVideoControls)
@@ -1012,12 +1031,12 @@ class MainActivity: Activity() {
     setStroke(dp(2),Color.argb(235,255,255,255))
    }
    stagePanel.clipToOutline=false
-   if(isPlaybackRoot) {
-    (stagePanel.parent as? android.view.ViewGroup)?.removeView(stagePanel)
-    rootPanel.addView(stagePanel,2,LinearLayout.LayoutParams(-1,0,1f).apply { bottomMargin=dp(10) })
-    setContentView(rootPanel)
-    isPlaybackRoot=false
-   }
+   val lp=stagePanel.layoutParams as LinearLayout.LayoutParams
+   lp.width=-1
+   lp.height=0
+   lp.weight=1f
+   lp.bottomMargin=dp(10)
+   stagePanel.layoutParams=lp
   }
   applyImmersiveMode()
   rootPanel.requestLayout()
