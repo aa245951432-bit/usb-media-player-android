@@ -20,8 +20,8 @@ android {
   applicationId 'com.example.usbmediaplayer'
   minSdk 23
   targetSdk 28
-  versionCode 200
-  versionName '1.200' // USB copy crash fixes and recursive media scan
+  versionCode 201
+  versionName '1.201' // Full-screen playback and immersive status bar fixes
  }
  compileOptions {
   sourceCompatibility JavaVersion.VERSION_17
