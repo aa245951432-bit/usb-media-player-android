@@ -11,6 +11,10 @@ android {
  }
  compileSdk 34
  buildTypes {
+  debug {
+   // Keep the V1.213 preview installable beside the stable V1.212 app.
+   applicationIdSuffix '.preview'
+  }
   release {
    signingConfig signingConfigs.release
    minifyEnabled false
