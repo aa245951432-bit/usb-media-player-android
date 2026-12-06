@@ -20,8 +20,8 @@ android {
   applicationId 'com.example.usbmediaplayer'
   minSdk 23
   targetSdk 28
-  versionCode 210
-  versionName '1.210' // Restore V1.170 video surface layout and measurement
+  versionCode 211
+  versionName '1.211' // Full-screen viewport and Android 6 immersive layout
  }
  compileOptions {
   sourceCompatibility JavaVersion.VERSION_17
