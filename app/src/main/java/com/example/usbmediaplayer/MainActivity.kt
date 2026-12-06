@@ -36,24 +36,12 @@ import java.util.concurrent.atomic.AtomicBoolean
 private data class CopyStats(val videos:Int=0,val images:Int=0) { val total:Int get()=videos+images }
 
 private class CropVideoView(context:Context):VideoView(context) {
- private var sourceWidth=0
- private var sourceHeight=0
- fun setSourceVideoSize(width:Int,height:Int) {
-  sourceWidth=width
-  sourceHeight=height
-  requestLayout()
- }
+ // Keep the video surface exactly the size of the full-screen playback stage.
+ // MediaPlayer's SCALE_TO_FIT_WITH_CROPPING mode fills this viewport while
+ // preserving aspect ratio, avoiding an oversized, off-centre SurfaceView.
  override fun onMeasure(widthMeasureSpec:Int,heightMeasureSpec:Int) {
-  val boxW=MeasureSpec.getSize(widthMeasureSpec)
-  val boxH=MeasureSpec.getSize(heightMeasureSpec)
-  if(sourceWidth>0 && sourceHeight>0 && boxW>0 && boxH>0) {
-   val scale=maxOf(boxW.toFloat()/sourceWidth,boxH.toFloat()/sourceHeight)
-   setMeasuredDimension((sourceWidth*scale).toInt(),(sourceHeight*scale).toInt())
-  } else {
-   setMeasuredDimension(boxW,boxH)
-  }
+  setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec),MeasureSpec.getSize(heightMeasureSpec))
  }
-
 }
 
 private class LandscapeBackdropView(context:Context):View(context) {
@@ -200,12 +188,38 @@ class MainActivity: Activity() {
   }
  }
 
+ private fun applyImmersiveMode() {
+  // Android 6 compatible immersive mode. Re-apply after focus changes because
+  // dialogs, USB permission prompts and system gestures can reveal the bars.
+  window.addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN)
+  @Suppress("DEPRECATION")
+  window.decorView.systemUiVisibility=(
+   View.SYSTEM_UI_FLAG_FULLSCREEN or
+   View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
+   View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or
+   View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
+   View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or
+   View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+  )
+ }
+
+ override fun onResume() {
+  super.onResume()
+  applyImmersiveMode()
+ }
+
+ override fun onWindowFocusChanged(hasFocus:Boolean) {
+  super.onWindowFocusChanged(hasFocus)
+  if(hasFocus) applyImmersiveMode()
+ }
+
  override fun onCreate(savedInstanceState:Bundle?) {
   super.onCreate(savedInstanceState)
   window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-  window.decorView.systemUiVisibility=(View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY)
+  applyImmersiveMode()
   lastUsbPath=getSharedPreferences("usb",0).getString("lastCopiedUsbPath",null)
   buildChineseUi()
+  applyImmersiveMode()
   if(android.os.Build.VERSION.SDK_INT>=23) {
    val missing=mutableListOf<String>()
    if(checkSelfPermission(Manifest.permission.READ_EXTERNAL_STORAGE)!=PackageManager.PERMISSION_GRANTED) missing.add(Manifest.permission.READ_EXTERNAL_STORAGE)
@@ -415,7 +429,7 @@ class MainActivity: Activity() {
   idlePanel.addView(heroTitle,LinearLayout.LayoutParams(-1,dp(58)))
   idlePanel.addView(label("多媒体展示播放系统",31f,white,true).apply { gravity=Gravity.CENTER; setShadowLayer(dp(5).toFloat(),0f,dp(2).toFloat(),Color.rgb(0,20,65)) },LinearLayout.LayoutParams(-1,dp(48)))
   idlePanel.addView(label("插入U盘即可自动更新媒体内容",14f,Color.rgb(255,255,255)).apply { gravity=Gravity.CENTER; setShadowLayer(dp(4).toFloat(),0f,dp(2).toFloat(),Color.rgb(0,20,65)) })
-  stagePanel.addView(video,FrameLayout.LayoutParams(-1,-1))
+  stagePanel.addView(video,FrameLayout.LayoutParams(-1,-1,Gravity.CENTER))
   stagePanel.addView(image,FrameLayout.LayoutParams(-1,-1))
   stagePanel.addView(idlePanel,FrameLayout.LayoutParams(-1,-1))
   videoControls=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(dp(18),dp(10),dp(18),dp(10)); background=rounded(Color.argb(220,5,25,75),14); visibility=View.GONE; isClickable=true }
@@ -920,6 +934,8 @@ class MainActivity: Activity() {
    categoryButtons.visibility=View.GONE
    rootPanel.setPadding(0,0,0,0)
    stagePanel.background=null
+   stagePanel.foreground=null
+   stagePanel.clipToOutline=false
    val lp=stagePanel.layoutParams as LinearLayout.LayoutParams
    lp.height=0
    lp.weight=1f
@@ -943,6 +959,9 @@ class MainActivity: Activity() {
    }
    stagePanel.clipToOutline=false
   }
+  applyImmersiveMode()
+  rootPanel.requestLayout()
+  stagePanel.requestLayout()
  }
 
  private fun returnToMainMenu() {
@@ -1024,7 +1043,12 @@ class MainActivity: Activity() {
    image.setImageURI(Uri.fromFile(f)); handler.postDelayed(next,8000)
   } else {
    image.visibility=View.GONE; video.visibility=View.VISIBLE
-   video.setVideoPath(f.absolutePath); video.setOnPreparedListener { mp -> mp.setVideoScalingMode(MediaPlayer.VIDEO_SCALING_MODE_SCALE_TO_FIT_WITH_CROPPING); mp.isLooping=false; (video as? CropVideoView)?.setSourceVideoSize(mp.videoWidth,mp.videoHeight); mp.start() }
+   video.setVideoPath(f.absolutePath); video.setOnPreparedListener { mp ->
+    mp.setVideoScalingMode(MediaPlayer.VIDEO_SCALING_MODE_SCALE_TO_FIT_WITH_CROPPING)
+    mp.isLooping=false
+    mp.start()
+    applyImmersiveMode()
+   }
   }
  }
  private fun advance() { if(activeItems.isNotEmpty()) { index=(index+1)%activeItems.size; play() } }
