@@ -551,7 +551,22 @@ class MainActivity: Activity() {
  private fun setStatus(message:String,active:Boolean) {
   runOnUiThread {
    info.text=message
-   statusDot.setTextColor(if(active) orange else Color.rgb(91,190,130))
+   val text=message.lowercase(java.util.Locale.getDefault())
+   val stateColor=when {
+    text.contains("失败") || text.contains("异常") || text.contains("无法") ||
+      text.contains("请先插入") || text.contains("尚未授权") || text.contains("没有找到") ||
+      text.contains("播放列表为空") || text.contains("读取失败") -> Color.rgb(255,92,92)
+    text.contains("复制完成") || text.contains("拷贝完成") || text.contains("已返回主菜单") ||
+      text.contains("开始自动播放") -> Color.rgb(91,210,130)
+    text.contains("正在拷贝") || text.contains("正在复制") || text.contains("正在整理") ||
+      text.contains("覆盖复制") || text.contains("复制文件") -> Color.rgb(190,115,255)
+    text.contains("正在检查") || text.contains("检查视频") || text.contains("检测到u盘") ||
+      text.contains("u盘检测") || text.contains("正在扫描") -> Color.rgb(255,190,65)
+    text.contains("已插入") || text.contains("已检测到u盘") || text.contains("u盘已连接") -> Color.rgb(55,215,245)
+    text.contains("已移除") || text.contains("未连接") || text.contains("请重新插入") -> Color.rgb(180,190,205)
+    else -> if(active) Color.rgb(255,190,65) else Color.rgb(180,190,205)
+   }
+   statusDot.setTextColor(stateColor)
   }
  }
  override fun onStart() {
