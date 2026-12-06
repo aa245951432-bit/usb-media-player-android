@@ -36,11 +36,22 @@ import java.util.concurrent.atomic.AtomicBoolean
 private data class CopyStats(val videos:Int=0,val images:Int=0) { val total:Int get()=videos+images }
 
 private class CropVideoView(context:Context):VideoView(context) {
- // Keep the video surface exactly the size of the full-screen playback stage.
- // MediaPlayer's SCALE_TO_FIT_WITH_CROPPING mode fills this viewport while
- // preserving aspect ratio, avoiding an oversized, off-centre SurfaceView.
+ private var sourceWidth=0
+ private var sourceHeight=0
+ fun setSourceVideoSize(width:Int,height:Int) {
+  sourceWidth=width
+  sourceHeight=height
+  requestLayout()
+ }
  override fun onMeasure(widthMeasureSpec:Int,heightMeasureSpec:Int) {
-  setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec),MeasureSpec.getSize(heightMeasureSpec))
+  val boxW=MeasureSpec.getSize(widthMeasureSpec)
+  val boxH=MeasureSpec.getSize(heightMeasureSpec)
+  if(sourceWidth>0 && sourceHeight>0 && boxW>0 && boxH>0) {
+   val scale=maxOf(boxW.toFloat()/sourceWidth,boxH.toFloat()/sourceHeight)
+   setMeasuredDimension((sourceWidth*scale).toInt(),(sourceHeight*scale).toInt())
+  } else {
+   setMeasuredDimension(boxW,boxH)
+  }
  }
 }
 
@@ -111,7 +122,6 @@ class MainActivity: Activity() {
  private var imagePaused=false
  private var playbackGeneration=0
  private var consecutivePlaybackErrors=0
- private var isPlaybackRoot=false
  private lateinit var rootPanel:LinearLayout
  private val items=mutableListOf<File>()
  private val activeItems=mutableListOf<File>()
@@ -456,9 +466,8 @@ class MainActivity: Activity() {
   }
   image=ImageView(this).apply { scaleType=ImageView.ScaleType.CENTER_CROP; visibility=View.GONE }
   video=CropVideoView(this).apply {
-   // SurfaceView must fill the dedicated full-screen playback root.
+   // Match V1.170: keep the original SurfaceView inside the home-page stage.
    visibility=View.GONE
-   setBackgroundColor(Color.BLACK)
   }
   idlePanel=LinearLayout(this).apply {
    orientation=LinearLayout.VERTICAL; gravity=Gravity.CENTER
@@ -469,7 +478,7 @@ class MainActivity: Activity() {
   idlePanel.addView(heroTitle,LinearLayout.LayoutParams(-1,dp(58)))
   idlePanel.addView(label("多媒体展示播放系统",31f,white,true).apply { gravity=Gravity.CENTER; setShadowLayer(dp(5).toFloat(),0f,dp(2).toFloat(),Color.rgb(0,20,65)) },LinearLayout.LayoutParams(-1,dp(48)))
   idlePanel.addView(label("插入U盘即可自动更新媒体内容",14f,Color.rgb(255,255,255)).apply { gravity=Gravity.CENTER; setShadowLayer(dp(4).toFloat(),0f,dp(2).toFloat(),Color.rgb(0,20,65)) })
-  stagePanel.addView(video,FrameLayout.LayoutParams(-1,-1,Gravity.CENTER))
+  stagePanel.addView(video,FrameLayout.LayoutParams(-1,-1))
   stagePanel.addView(image,FrameLayout.LayoutParams(-1,-1))
   stagePanel.addView(idlePanel,FrameLayout.LayoutParams(-1,-1))
   videoControls=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(dp(18),dp(10),dp(18),dp(10)); background=rounded(Color.argb(220,5,25,75),14); visibility=View.GONE; isClickable=true }
@@ -1045,17 +1054,11 @@ class MainActivity: Activity() {
    buttons.visibility=View.GONE
    categoryButtons.visibility=View.GONE
    rootPanel.setPadding(0,0,0,0)
-   stagePanel.setBackgroundColor(Color.BLACK)
-   stagePanel.foreground=null
-   stagePanel.clipToOutline=false
-   // Detach the player stage from the home-page LinearLayout and make it the
-   // Activity's actual content view. This removes reserved header/footer space
-   // instead of relying on a weighted child to imitate full-screen playback.
-   if(!isPlaybackRoot) {
-    rootPanel.removeView(stagePanel)
-    setContentView(stagePanel,FrameLayout.LayoutParams(-1,-1))
-    isPlaybackRoot=true
-   }
+   stagePanel.background=null
+   val lp=stagePanel.layoutParams as LinearLayout.LayoutParams
+   lp.height=0
+   lp.weight=1f
+   stagePanel.layoutParams=lp
   } else {
    hiddenMenuHotspot.visibility=View.GONE
    handler.removeCallbacks(hideVideoControls)
@@ -1066,6 +1069,7 @@ class MainActivity: Activity() {
    buttons.visibility=View.VISIBLE
    categoryButtons.visibility=View.VISIBLE
    rootPanel.setPadding(dp(12),dp(10),dp(12),dp(10))
+   // Returning to the menu must not paint a dark fill over the wallpaper.
    stagePanel.setBackgroundColor(Color.TRANSPARENT)
    stagePanel.foreground=GradientDrawable().apply {
     setColor(Color.TRANSPARENT)
@@ -1073,12 +1077,6 @@ class MainActivity: Activity() {
     setStroke(dp(2),Color.argb(235,255,255,255))
    }
    stagePanel.clipToOutline=false
-   if(isPlaybackRoot) {
-    (stagePanel.parent as? android.view.ViewGroup)?.removeView(stagePanel)
-    rootPanel.addView(stagePanel,2,LinearLayout.LayoutParams(-1,0,1f).apply { bottomMargin=dp(10) })
-    setContentView(rootPanel)
-    isPlaybackRoot=false
-   }
   }
   applyImmersiveMode()
   rootPanel.requestLayout()
@@ -1296,6 +1294,8 @@ class MainActivity: Activity() {
      mp.setVideoScalingMode(MediaPlayer.VIDEO_SCALING_MODE_SCALE_TO_FIT_WITH_CROPPING)
      mp.isLooping=false
      consecutivePlaybackErrors=0
+     // Restore V1.170's source-size measurement before starting the SurfaceView.
+     (video as? CropVideoView)?.setSourceVideoSize(mp.videoWidth,mp.videoHeight)
      video.start()
      applyImmersiveMode()
     }
