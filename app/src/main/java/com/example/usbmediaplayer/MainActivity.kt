@@ -1642,7 +1642,7 @@ class MainActivity: Activity() {
    bootSwitch.isChecked=true
    Toast.makeText(this,"已恢复默认值，点击保存设置生效",Toast.LENGTH_SHORT).show()
   }
-  val cancelButton=footerButton("✕  取消",false) { dialog.dismiss() }
+  val cancelButton=footerButton("✕  取消",false) { dialog?.dismiss() }
   footer.addView(saveButton,LinearLayout.LayoutParams(0,dp(62),1.15f).apply { marginEnd=dp(8) })
   footer.addView(resetButton,LinearLayout.LayoutParams(0,dp(62),1f).apply { marginStart=dp(4); marginEnd=dp(4) })
   footer.addView(cancelButton,LinearLayout.LayoutParams(0,dp(62),1f).apply { marginStart=dp(8) })
