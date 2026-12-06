@@ -20,8 +20,8 @@ android {
   applicationId 'com.example.usbmediaplayer'
   minSdk 23
   targetSdk 28
-  versionCode 206
-  versionName '1.206' // USB copy session lock and playback surface fix
+  versionCode 207
+  versionName '1.207' // Restore cached media and protect previous copy
  }
  compileOptions {
   sourceCompatibility JavaVersion.VERSION_17
