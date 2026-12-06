@@ -136,6 +136,17 @@ private class SettingsIconView(context:Context,private val kind:String,private v
     canvas.drawArc(android.graphics.RectF(9f,10f,39f,40f),-48f,276f,false,paint)
     canvas.drawLine(24f,5f,24f,25f,paint)
    }
+   "version" -> {
+    canvas.drawCircle(24f,24f,17f,paint)
+    val versionPaint=Paint(Paint.ANTI_ALIAS_FLAG).apply {
+     color=tint
+     style=Paint.Style.FILL
+     textSize=21f
+     textAlign=Paint.Align.CENTER
+     typeface=Typeface.DEFAULT_BOLD
+    }
+    canvas.drawText("V",24f,31f,versionPaint)
+   }
   }
   canvas.restoreToCount(save)
  }
@@ -732,6 +743,7 @@ class MainActivity: Activity() {
     scheduleImageAdvance(generation)
    } catch(t:Throwable) {
     android.util.Log.e("UsbPlayer","GIF display failed: ${file.name}",t)
+    reportMediaPlaybackFailure(file,"图片","GIF 图片无法解码")
     advance(generation,true)
    }
    return
@@ -747,6 +759,7 @@ class MainActivity: Activity() {
     }
     if(decoded==null) {
      android.util.Log.e("UsbPlayer","Image decode failed: ${file.name}",failure)
+     reportMediaPlaybackFailure(file,"图片","图片格式不支持或文件已损坏")
      advance(generation,true)
      return@post
     }
@@ -1586,6 +1599,15 @@ class MainActivity: Activity() {
    return Pair(group,selector)
   }
 
+  addSettingRow("当前版本","version",46) { right ->
+   val versionValue=textView("V"+getInstalledVersionName(),17f,navy,true).apply {
+    gravity=Gravity.CENTER_VERTICAL
+    isClickable=true
+    setOnClickListener { showVersionHistory() }
+   }
+   right.addView(versionValue,LinearLayout.LayoutParams(-1,dp(40)))
+  }
+
   var selectedContentMode=currentContentMode.toLong()
   val contentChoices=makeChoiceGroup(listOf("混合播放" to 0L,"仅视频" to 1L,"仅图片" to 2L),selectedContentMode) {
    selectedContentMode=it.toInt().toLong()
@@ -1837,7 +1859,10 @@ class MainActivity: Activity() {
    }
    video.setOnErrorListener { _,what,extra ->
     if(generation==playbackGeneration) {
-     android.util.Log.e("UsbPlayer","Video playback error: ${f.name}, what=$what extra=$extra")
+     val unsupported=what==MediaPlayer.MEDIA_ERROR_UNSUPPORTED || what==MediaPlayer.MEDIA_ERROR_MALFORMED
+     val hint=if(unsupported) "视频格式或编码不受支持" else "视频解码或读取失败"
+     android.util.Log.e("UsbPlayer","Video playback error: ${f.name}, what=$what extra=$extra, hint=$hint")
+     reportMediaPlaybackFailure(f,"视频",hint+"（错误码 $what/$extra）")
      advance(generation,true)
     }
     true
@@ -1858,10 +1883,17 @@ class MainActivity: Activity() {
     video.setVideoPath(f.absolutePath)
    } catch(e:Exception) {
     android.util.Log.e("UsbPlayer","Unable to open video: ${f.name}",e)
+    reportMediaPlaybackFailure(f,"视频","视频文件无法打开，可能格式不支持或文件已损坏")
     advance(generation,true)
    }
   }
  }
+ private fun reportMediaPlaybackFailure(file:File,mediaType:String,reason:String) {
+  val message=mediaType+"播放失败："+reason+"，已跳过文件「"+file.name+"」"
+  android.util.Log.w("UsbPlayer",message)
+  setStatus(message,false)
+ }
+
  private fun advance(expectedGeneration:Int?=null,failed:Boolean=false) {
   if(activeItems.isEmpty()) return
   if(expectedGeneration!=null && expectedGeneration!=playbackGeneration) return
@@ -1869,7 +1901,7 @@ class MainActivity: Activity() {
    consecutivePlaybackErrors++
    if(consecutivePlaybackErrors>=activeItems.size) {
     cancelScheduledImageAdvance()
-    setStatus("播放列表中的文件暂时无法播放，5秒后重新尝试",false)
+    setStatus("播放列表中的视频/图片均无法正常解码，可能存在不支持的格式、编码或损坏文件；5秒后重新尝试",false)
     val generation=playbackGeneration
     handler.postDelayed({
      if(generation==playbackGeneration && activeItems.isNotEmpty()) {
