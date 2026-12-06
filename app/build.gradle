@@ -29,8 +29,8 @@ android {
   applicationId 'com.example.usbmediaplayer'
   minSdk 23
   targetSdk 28
-  versionCode 220
-  versionName '1.220' // Polish exit confirmation dialog in existing UI style
+  versionCode 221
+  versionName '1.221' // Center and enlarge playback settings UI
  }
  compileOptions {
   sourceCompatibility JavaVersion.VERSION_17
