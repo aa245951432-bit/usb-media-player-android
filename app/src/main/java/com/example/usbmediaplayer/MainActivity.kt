@@ -119,6 +119,7 @@ class MainActivity: Activity() {
  private var receiverRegistered=false
  private var copying=false
  private var lastUsbPath:String?=null
+ private var initialUsbCheckPending=true
  private var pendingUsbRoot:File?=null
  private var pendingUsbUri:Uri?=null
  private var usbCountdownSeconds=10
@@ -689,16 +690,23 @@ class MainActivity: Activity() {
       detectionBusy.set(false)
       if(isFinishing || isDestroyed || copying) return@runOnUiThread
       if(root==null || path==null) {
-       handler.removeCallbacks(autoCopyCountdown)
-       pendingUsbRoot=null
-       pendingUsbUri=null
-       if(lastUsbPath!=null) {
-        lastUsbPath=null
-        getSharedPreferences("usb",0).edit().remove("lastCopiedUsbPath").apply()
-        showUsbRemovedMessage()
+       // Only the first launch-time check may clear a stale saved path
+       // (for example, the drive was unplugged while the app was closed).
+       // Later transient lookup misses must never unlock a connected session
+       // or cause the just-copied drive to be copied again.
+       if(initialUsbCheckPending) {
+        initialUsbCheckPending=false
+        if(lastUsbPath!=null) {
+         lastUsbPath=null
+         getSharedPreferences("usb",0).edit().remove("lastCopiedUsbPath").apply()
+        }
+       }
+       if(lastUsbPath==null && pendingUsbRoot==null && pendingUsbUri==null) {
+        setStatus("等待插入U盘",false)
        }
        return@runOnUiThread
       }
+      initialUsbCheckPending=false
       usbAttachDetectionPending=false
       handler.removeCallbacks(usbAttachRetry)
       if(path!=lastUsbPath) {
