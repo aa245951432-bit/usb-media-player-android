@@ -20,8 +20,8 @@ android {
   applicationId 'com.example.usbmediaplayer'
   minSdk 23
   targetSdk 28
-  versionCode 208
-  versionName '1.208' // Android 6 video surface rendering compatibility
+  versionCode 209
+  versionName '1.209' // Restore V1.205 playback window structure
  }
  compileOptions {
   sourceCompatibility JavaVersion.VERSION_17
