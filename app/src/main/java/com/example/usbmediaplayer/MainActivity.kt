@@ -322,6 +322,7 @@ class MainActivity: Activity() {
   applyImmersiveMode()
   lastUsbPath=getSharedPreferences("usb",0).getString("lastCopiedUsbPath",null)
   buildChineseUi()
+  showStartupSplash()
   applySavedAudioSettings()
   applyImmersiveMode()
   if(android.os.Build.VERSION.SDK_INT>=23) {
@@ -335,6 +336,35 @@ class MainActivity: Activity() {
   restoreCachedMediaOnStartup()
  }
 
+
+ private fun showStartupSplash() {
+  try {
+   val bitmap=assets.open("startup_splash.webp").use { BitmapFactory.decodeStream(it) } ?: return
+   val decor=window.decorView as? android.view.ViewGroup ?: return
+   val splash=ImageView(this).apply {
+    setImageBitmap(bitmap)
+    scaleType=ImageView.ScaleType.FIT_XY
+    isClickable=true
+    contentDescription="USB自动播放播放器启动画面"
+   }
+   decor.addView(splash,android.view.ViewGroup.LayoutParams(-1,-1))
+   splash.bringToFront()
+   handler.postDelayed({
+    val parent=splash.parent as? android.view.ViewGroup
+    if(isFinishing || isDestroyed) {
+     parent?.removeView(splash)
+     if(!bitmap.isRecycled) bitmap.recycle()
+    } else {
+     splash.animate().alpha(0f).setDuration(260L).withEndAction {
+      (splash.parent as? android.view.ViewGroup)?.removeView(splash)
+      if(!bitmap.isRecycled) bitmap.recycle()
+     }.start()
+    }
+   },1450L)
+  } catch(e:Exception) {
+   android.util.Log.e("UsbPlayer","Startup splash could not be loaded",e)
+  }
+ }
  private fun dp(v:Int)= (v*resources.displayMetrics.density+0.5f).toInt()
  private fun rounded(color:Int, radius:Int=12):GradientDrawable=GradientDrawable().apply {
   setColor(color); cornerRadius=dp(radius).toFloat()
