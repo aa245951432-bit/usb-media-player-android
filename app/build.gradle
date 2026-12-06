@@ -20,8 +20,8 @@ android {
   applicationId 'com.example.usbmediaplayer'
   minSdk 23
   targetSdk 28
-  versionCode 205
-  versionName '1.205' // Event-driven USB insertion detection
+  versionCode 206
+  versionName '1.206' // USB copy session lock and playback surface fix
  }
  compileOptions {
   sourceCompatibility JavaVersion.VERSION_17
