@@ -341,18 +341,20 @@ class MainActivity: Activity() {
   try {
    val decor=window.decorView as? android.view.ViewGroup ?: return
    var dismissed=false
-   lateinit var splash:android.webkit.WebView
+   var splash:android.webkit.WebView?=null
    val dismissSplash:()->Unit = {
-    if(!dismissed) {
+    val view=splash
+    if(!dismissed && view!=null) {
      dismissed=true
-     splash.animate().alpha(0f).setDuration(260L).withEndAction {
-      (splash.parent as? android.view.ViewGroup)?.removeView(splash)
-      splash.stopLoading()
-      splash.destroy()
+     view.animate().alpha(0f).setDuration(260L).withEndAction {
+      (view.parent as? android.view.ViewGroup)?.removeView(view)
+      view.stopLoading()
+      view.destroy()
+      splash=null
      }.start()
     }
    }
-   splash=android.webkit.WebView(this).apply {
+   val webView=android.webkit.WebView(this).apply {
     setBackgroundColor(Color.WHITE)
     isVerticalScrollBarEnabled=false
     isHorizontalScrollBarEnabled=false
@@ -366,8 +368,9 @@ class MainActivity: Activity() {
     }
     loadUrl("file:///android_asset/startup_splash.svg")
    }
-   decor.addView(splash,android.view.ViewGroup.LayoutParams(-1,-1))
-   splash.bringToFront()
+   splash=webView
+   decor.addView(webView,android.view.ViewGroup.LayoutParams(-1,-1))
+   webView.bringToFront()
    handler.postDelayed({ dismissSplash() },3000L)
   } catch(e:Exception) {
    android.util.Log.e("UsbPlayer","Startup splash could not be loaded",e)
