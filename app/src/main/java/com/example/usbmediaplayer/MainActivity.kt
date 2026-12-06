@@ -109,6 +109,9 @@ class MainActivity: Activity() {
  private lateinit var playbackProgress:SeekBar
  private var draggingProgress=false
  private var imagePaused=false
+ private var playbackGeneration=0
+ private var consecutivePlaybackErrors=0
+ private var isPlaybackRoot=false
  private lateinit var rootPanel:LinearLayout
  private val items=mutableListOf<File>()
  private val activeItems=mutableListOf<File>()
@@ -403,7 +406,8 @@ class MainActivity: Activity() {
   rootPanel.addView(statusPanel,LinearLayout.LayoutParams(-1,dp(58)).apply { topMargin=dp(4); bottomMargin=dp(8) })
 
   stagePanel=FrameLayout(this).apply {
-   // Keep the mountain wallpaper visible: no opaque fill on the stage container.
+   // The home page keeps its transparent framed stage. Playback switches this
+   // view to a dedicated full-screen black surface so no home-layout margins remain.
    setBackgroundColor(Color.TRANSPARENT)
    foreground=GradientDrawable().apply {
     setColor(Color.TRANSPARENT)
@@ -414,11 +418,9 @@ class MainActivity: Activity() {
   }
   image=ImageView(this).apply { scaleType=ImageView.ScaleType.CENTER_CROP; visibility=View.GONE }
   video=CropVideoView(this).apply {
-   // VideoView is backed by a SurfaceView. Keep it GONE on the home screen;
-   // otherwise its black surface can cover the transparent idle panel.
+   // SurfaceView must fill the dedicated full-screen playback root.
    visibility=View.GONE
-   setOnCompletionListener { advance() }
-   setOnErrorListener { _,_,_-> setStatus("视频无法播放，正在切换下一个文件",false); advance(); true }
+   setBackgroundColor(Color.BLACK)
   }
   idlePanel=LinearLayout(this).apply {
    orientation=LinearLayout.VERTICAL; gravity=Gravity.CENTER
@@ -933,13 +935,17 @@ class MainActivity: Activity() {
    buttons.visibility=View.GONE
    categoryButtons.visibility=View.GONE
    rootPanel.setPadding(0,0,0,0)
-   stagePanel.background=null
+   stagePanel.setBackgroundColor(Color.BLACK)
    stagePanel.foreground=null
    stagePanel.clipToOutline=false
-   val lp=stagePanel.layoutParams as LinearLayout.LayoutParams
-   lp.height=0
-   lp.weight=1f
-   stagePanel.layoutParams=lp
+   // Detach the player stage from the home-page LinearLayout and make it the
+   // Activity's actual content view. This removes reserved header/footer space
+   // instead of relying on a weighted child to imitate full-screen playback.
+   if(!isPlaybackRoot) {
+    rootPanel.removeView(stagePanel)
+    setContentView(stagePanel,FrameLayout.LayoutParams(-1,-1))
+    isPlaybackRoot=true
+   }
   } else {
    hiddenMenuHotspot.visibility=View.GONE
    handler.removeCallbacks(hideVideoControls)
@@ -950,7 +956,6 @@ class MainActivity: Activity() {
    buttons.visibility=View.VISIBLE
    categoryButtons.visibility=View.VISIBLE
    rootPanel.setPadding(dp(12),dp(10),dp(12),dp(10))
-   // Returning to the menu must not paint a dark fill over the wallpaper.
    stagePanel.setBackgroundColor(Color.TRANSPARENT)
    stagePanel.foreground=GradientDrawable().apply {
     setColor(Color.TRANSPARENT)
@@ -958,6 +963,12 @@ class MainActivity: Activity() {
     setStroke(dp(2),Color.argb(235,255,255,255))
    }
    stagePanel.clipToOutline=false
+   if(isPlaybackRoot) {
+    (stagePanel.parent as? android.view.ViewGroup)?.removeView(stagePanel)
+    rootPanel.addView(stagePanel,2,LinearLayout.LayoutParams(-1,0,1f).apply { bottomMargin=dp(10) })
+    setContentView(rootPanel)
+    isPlaybackRoot=false
+   }
   }
   applyImmersiveMode()
   rootPanel.requestLayout()
@@ -965,11 +976,15 @@ class MainActivity: Activity() {
  }
 
  private fun returnToMainMenu() {
+  playbackGeneration++
   handler.removeCallbacks(next)
+  handler.removeCallbacks(hideVideoControls)
   try { video.stopPlayback() } catch (_:Exception) {}
   video.visibility=View.GONE
   image.visibility=View.GONE
   image.setImageDrawable(null)
+  activeItems.clear()
+  imagePaused=false
   setPlaybackMode(false)
   setStatus("已返回主菜单",false)
  }
@@ -988,16 +1003,28 @@ class MainActivity: Activity() {
   val videoCount=items.count { it.extension.toLowerCase(java.util.Locale.ROOT) in setOf("mp4","m4v","3gp","webm","mkv","avi","mov") }
   val imageCount=items.size-videoCount
   updateMediaCounts(videoCount,imageCount)
-  if(items.isEmpty()) {
+  val selectedMode=getSharedPreferences("player",0).getInt("mode",0)
+  val selectedItems=when(selectedMode) {
+   1 -> items.filter { it.extension.toLowerCase(java.util.Locale.ROOT) in setOf("mp4","m4v","3gp","webm","mkv","avi","mov") }
+   2 -> items.filter { it.extension.toLowerCase(java.util.Locale.ROOT) in setOf("jpg","jpeg","png","bmp","gif","webp") }
+   else -> items
+  }
+  activeItems.clear()
+  activeItems.addAll(selectedItems)
+  if(activeItems.isEmpty()) {
    showCurrentMediaInfo()
    setPlaybackMode(false)
-   setStatus("文件已复制，但没有找到可播放的图片或视频",false)
+   setStatus(when(selectedMode) {
+    1 -> "没有找到视频文件，请检查播放设置"
+    2 -> "没有找到图片文件，请检查播放设置"
+    else -> "文件已复制，但没有找到可播放的图片或视频"
+   },false)
    buttons.visibility=View.VISIBLE
   } else {
    setPlaybackMode(true)
-   setStatus("复制完成，开始自动播放",false)
-   activeItems.addAll(items)
+   setStatus("复制完成，开始自动播放",true)
    index=0
+   consecutivePlaybackErrors=0
    play()
   }
  }
@@ -1056,42 +1083,105 @@ class MainActivity: Activity() {
  }
 
  private fun startCategory(category:String) {
+  val mode=when(category) { "video" -> 1; "image" -> 2; else -> 0 }
+  getSharedPreferences("player",0).edit().putInt("mode",mode).apply()
   activeItems.clear()
   when(category) {
-   "video" -> activeItems.addAll(items.filter { it.extension.toLowerCase() in setOf("mp4","m4v","3gp","webm","mkv","avi","mov") })
-   "image" -> activeItems.addAll(items.filter { it.extension.toLowerCase() in setOf("jpg","jpeg","png","bmp","gif","webp") })
+   "video" -> activeItems.addAll(items.filter { it.extension.toLowerCase(java.util.Locale.ROOT) in setOf("mp4","m4v","3gp","webm","mkv","avi","mov") })
+   "image" -> activeItems.addAll(items.filter { it.extension.toLowerCase(java.util.Locale.ROOT) in setOf("jpg","jpeg","png","bmp","gif","webp") })
    else -> activeItems.addAll(items)
   }
   if(activeItems.isEmpty()) {
+   playbackGeneration++
+   handler.removeCallbacks(next)
+   try { video.stopPlayback() } catch (_:Exception) {}
    setPlaybackMode(false)
    setStatus(if(category=="video") "没有找到视频文件" else if(category=="image") "没有找到图片文件" else "没有可播放文件",false)
    return
   }
   index=0
-  setStatus(if(category=="video") "视频播放" else if(category=="image") "图片浏览" else "混合循环播放",false)
+  consecutivePlaybackErrors=0
+  setStatus(if(category=="video") "视频循环播放" else if(category=="image") "图片循环浏览" else "视频和图片混合循环播放",true)
   play()
  }
 
  private fun play() {
   if(activeItems.isEmpty()) return
+  playbackGeneration++
+  val generation=playbackGeneration
+  handler.removeCallbacks(next)
+  imagePaused=false
   showCurrentMediaInfo()
   setPlaybackMode(true)
-  handler.removeCallbacks(next)
-  val f=activeItems[index%activeItems.size]; val ext=f.extension.toLowerCase()
-  if(ext in setOf("jpg","jpeg","png","bmp","gif","webp")) {
-   video.stopPlayback(); video.visibility=View.GONE; image.visibility=View.VISIBLE
-   image.setImageURI(Uri.fromFile(f)); handler.postDelayed(next,8000)
+  val f=activeItems[index.coerceIn(0,activeItems.lastIndex)]
+  val ext=f.extension.toLowerCase(java.util.Locale.ROOT)
+  val imageExtensions=setOf("jpg","jpeg","png","bmp","gif","webp")
+  if(ext in imageExtensions) {
+   try { video.stopPlayback() } catch (_:Exception) {}
+   video.visibility=View.GONE
+   image.visibility=View.VISIBLE
+   try {
+    image.setImageURI(Uri.fromFile(f))
+    handler.postDelayed(next,8000)
+   } catch(e:Exception) {
+    android.util.Log.e("UsbPlayer","Image display failed: ${f.name}",e)
+    advance(generation,true)
+   }
   } else {
-   image.visibility=View.GONE; video.visibility=View.VISIBLE
-   video.setVideoPath(f.absolutePath); video.setOnPreparedListener { mp ->
-    mp.setVideoScalingMode(MediaPlayer.VIDEO_SCALING_MODE_SCALE_TO_FIT_WITH_CROPPING)
-    mp.isLooping=false
-    mp.start()
-    applyImmersiveMode()
+   image.visibility=View.GONE
+   image.setImageDrawable(null)
+   video.visibility=View.VISIBLE
+   video.setOnCompletionListener {
+    if(generation==playbackGeneration) advance(generation,false)
+   }
+   video.setOnErrorListener { _,what,extra ->
+    if(generation==playbackGeneration) {
+     android.util.Log.e("UsbPlayer","Video playback error: ${f.name}, what=$what extra=$extra")
+     advance(generation,true)
+    }
+    true
+   }
+   video.setOnPreparedListener { mp ->
+    if(generation==playbackGeneration) {
+     mp.setVideoScalingMode(MediaPlayer.VIDEO_SCALING_MODE_SCALE_TO_FIT_WITH_CROPPING)
+     mp.isLooping=false
+     consecutivePlaybackErrors=0
+     video.start()
+     applyImmersiveMode()
+    }
+   }
+   try {
+    video.setVideoPath(f.absolutePath)
+   } catch(e:Exception) {
+    android.util.Log.e("UsbPlayer","Unable to open video: ${f.name}",e)
+    advance(generation,true)
    }
   }
  }
- private fun advance() { if(activeItems.isNotEmpty()) { index=(index+1)%activeItems.size; play() } }
+ private fun advance(expectedGeneration:Int?=null,failed:Boolean=false) {
+  if(activeItems.isEmpty()) return
+  if(expectedGeneration!=null && expectedGeneration!=playbackGeneration) return
+  if(failed) {
+   consecutivePlaybackErrors++
+   if(consecutivePlaybackErrors>=activeItems.size) {
+    handler.removeCallbacks(next)
+    setStatus("播放列表中的文件暂时无法播放，5秒后重新尝试",false)
+    val generation=playbackGeneration
+    handler.postDelayed({
+     if(generation==playbackGeneration && activeItems.isNotEmpty()) {
+      consecutivePlaybackErrors=0
+      index=0
+      play()
+     }
+    },5000)
+    return
+   }
+  } else {
+   consecutivePlaybackErrors=0
+  }
+  index=(index+1)%activeItems.size
+  play()
+ }
  override fun onDestroy() {
   handler.removeCallbacks(next)
   handler.removeCallbacks(usbPoll)
