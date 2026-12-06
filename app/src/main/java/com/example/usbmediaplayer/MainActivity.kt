@@ -238,17 +238,14 @@ class MainActivity: Activity() {
  }
 
  private fun applyImmersiveMode() {
-  // Android 6 compatible immersive mode. Re-apply after focus changes because
-  // dialogs, USB permission prompts and system gestures can reveal the bars.
+  // Use the proven Android 6 immersive flags from V1.170.
+  // Avoid layout flags that can offset the video viewport on 1280x800 displays.
   window.addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN)
   @Suppress("DEPRECATION")
   window.decorView.systemUiVisibility=(
    View.SYSTEM_UI_FLAG_FULLSCREEN or
    View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
-   View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or
-   View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
-   View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or
-   View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+   View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
   )
  }
 
@@ -1054,10 +1051,16 @@ class MainActivity: Activity() {
    buttons.visibility=View.GONE
    categoryButtons.visibility=View.GONE
    rootPanel.setPadding(0,0,0,0)
-   stagePanel.background=null
+   rootPanel.clipToPadding=false
+   stagePanel.setBackgroundColor(Color.BLACK)
+   stagePanel.foreground=null
+   stagePanel.clipToOutline=false
+   // Use the entire Activity content area instead of the weighted home slot.
    val lp=stagePanel.layoutParams as LinearLayout.LayoutParams
-   lp.height=0
-   lp.weight=1f
+   lp.width=LinearLayout.LayoutParams.MATCH_PARENT
+   lp.height=LinearLayout.LayoutParams.MATCH_PARENT
+   lp.weight=0f
+   lp.setMargins(0,0,0,0)
    stagePanel.layoutParams=lp
   } else {
    hiddenMenuHotspot.visibility=View.GONE
@@ -1077,6 +1080,13 @@ class MainActivity: Activity() {
     setStroke(dp(2),Color.argb(235,255,255,255))
    }
    stagePanel.clipToOutline=false
+   val lp=stagePanel.layoutParams as LinearLayout.LayoutParams
+   lp.width=LinearLayout.LayoutParams.MATCH_PARENT
+   lp.height=0
+   lp.weight=1f
+   lp.setMargins(0,0,0,dp(10))
+   stagePanel.layoutParams=lp
+   rootPanel.clipToPadding=true
   }
   applyImmersiveMode()
   rootPanel.requestLayout()
