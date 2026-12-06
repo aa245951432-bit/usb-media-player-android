@@ -145,7 +145,26 @@ class MainActivity: Activity() {
    }
   }
  }
- private val usbPoll=object:Runnable { override fun run() { if(pendingUsbRoot==null && pendingUsbUri==null && !copying) detectUsbByMountedPathAsync(); handler.postDelayed(this,30000) } }
+ private var usbAttachReceiverRegistered=false
+ private var usbAttachDetectionPending=false
+ private var usbAttachRetryCount=0
+ private val usbAttachRetry=object:Runnable {
+  override fun run() {
+   if(!usbAttachDetectionPending || isFinishing || isDestroyed) return
+   if(pendingUsbRoot!=null || pendingUsbUri!=null || copying) {
+    usbAttachDetectionPending=false
+    return
+   }
+   if(usbAttachRetryCount>=6) {
+    usbAttachDetectionPending=false
+    if(lastUsbPath==null) setStatus("等待插入U盘",false)
+    return
+   }
+   usbAttachRetryCount++
+   detectUsbByMountedPathAsync()
+   handler.postDelayed(this,1200)
+  }
+ }
  private lateinit var clockTimeView:TextView
  private lateinit var clockDateView:TextView
  private lateinit var clockWeekdayView:TextView
@@ -164,18 +183,33 @@ class MainActivity: Activity() {
  private val blue=Color.rgb(16,43,76)
  private val blueLight=Color.rgb(25,79,132)
  private val orange=Color.rgb(54,151,226)
+ private val usbAttachReceiver=object:BroadcastReceiver() {
+  override fun onReceive(context:Context?,intent:Intent?) {
+   if(intent?.action==android.hardware.usb.UsbManager.ACTION_USB_DEVICE_ATTACHED) {
+    usbAttachDetectionPending=true
+    usbAttachRetryCount=0
+    handler.removeCallbacks(usbAttachRetry)
+    setStatus("检测到USB设备，正在识别U盘…",true)
+    handler.postDelayed(usbAttachRetry,700)
+   }
+  }
+ }
  private val mediaReceiver=object: BroadcastReceiver() {
   override fun onReceive(context:Context?, intent:Intent?) {
    try {
     when(intent?.action) {
      Intent.ACTION_MEDIA_MOUNTED -> {
-      setStatus("检测到U盘，正在检查…", true)
+      usbAttachDetectionPending=false
+      handler.removeCallbacks(usbAttachRetry)
+      setStatus("检测到U盘，正在识别…", true)
       handler.postDelayed({
        try { detectUsbByMountedPathAsync() }
        catch(e:Exception) { android.util.Log.e("UsbPlayer","USB mount detection failed",e); setStatus("U盘检测失败，请点击重新扫描",false) }
-      },1200)
+      },800)
      }
      Intent.ACTION_MEDIA_EJECT, Intent.ACTION_MEDIA_UNMOUNTED -> {
+      usbAttachDetectionPending=false
+      handler.removeCallbacks(usbAttachRetry)
       handler.removeCallbacks(autoCopyCountdown)
       pendingUsbRoot=null
       pendingUsbUri=null
@@ -229,7 +263,7 @@ class MainActivity: Activity() {
    if(checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE)!=PackageManager.PERMISSION_GRANTED) missing.add(Manifest.permission.WRITE_EXTERNAL_STORAGE)
    if(missing.isNotEmpty()) requestPermissions(missing.toTypedArray(),77)
   }
-  setStatus("正在检查U盘…",true)
+  setStatus("等待插入U盘",false)
  }
 
  private fun dp(v:Int)= (v*resources.displayMetrics.density+0.5f).toInt()
@@ -466,7 +500,7 @@ class MainActivity: Activity() {
    if(mounted!=null) scheduleUsbCopy(mounted) else savedUri()?.let { scheduleUsbCopy(it) } ?: setStatus("请重新插入U盘",false)
   },LinearLayout.LayoutParams(0,dp(62),1f).apply { marginStart=dp(140); marginEnd=dp(8) })
   buttons.addView(actionTile("退出程序","logout",false) {
-   AlertDialog.Builder(this).setTitle("退出播放器").setMessage("确定要退出U盘多媒体播放器吗？").setNegativeButton("取消",null).setPositiveButton("退出") { _,_ -> handler.removeCallbacks(usbPoll); handler.removeCallbacks(next); try { video.stopPlayback() } catch (_:Exception) {}; finishAffinity() }.show()
+   AlertDialog.Builder(this).setTitle("退出播放器").setMessage("确定要退出U盘多媒体播放器吗？").setNegativeButton("取消",null).setPositiveButton("退出") { _,_ -> handler.removeCallbacks(usbAttachRetry); handler.removeCallbacks(next); try { video.stopPlayback() } catch (_:Exception) {}; finishAffinity() }.show()
   },LinearLayout.LayoutParams(0,dp(62),1f).apply { marginStart=dp(8); marginEnd=dp(140) })
   rootPanel.addView(buttons,LinearLayout.LayoutParams(-1,dp(66)))
   setContentView(rootPanel)
@@ -603,19 +637,30 @@ class MainActivity: Activity() {
  }
  override fun onStart() {
   super.onStart()
-  handler.removeCallbacks(usbPoll)
-  handler.post(usbPoll)
+  // Register listeners first, then do one startup check. USB scans are event-driven.
   if(!receiverRegistered) {
    val f=IntentFilter().apply {
-    addAction(Intent.ACTION_MEDIA_MOUNTED); addAction(Intent.ACTION_MEDIA_EJECT)
-    addAction(Intent.ACTION_MEDIA_UNMOUNTED); addDataScheme("file")
+    addAction(Intent.ACTION_MEDIA_MOUNTED)
+    addAction(Intent.ACTION_MEDIA_EJECT)
+    addAction(Intent.ACTION_MEDIA_UNMOUNTED)
+    addDataScheme("file")
    }
-   try { registerReceiver(mediaReceiver,f); receiverRegistered=true } catch (_:Exception) {}
+   try { registerReceiver(mediaReceiver,f); receiverRegistered=true }
+   catch(e:Exception) { android.util.Log.e("UsbPlayer","Unable to register media receiver",e) }
   }
+  if(!usbAttachReceiverRegistered) {
+   try {
+    registerReceiver(usbAttachReceiver,IntentFilter(android.hardware.usb.UsbManager.ACTION_USB_DEVICE_ATTACHED))
+    usbAttachReceiverRegistered=true
+   } catch(e:Exception) { android.util.Log.w("UsbPlayer","USB attach receiver unavailable",e) }
+  }
+  detectUsbByMountedPathAsync()
  }
  override fun onStop() {
-  handler.removeCallbacks(usbPoll)
+  usbAttachDetectionPending=false
+  handler.removeCallbacks(usbAttachRetry)
   if(receiverRegistered) { try { unregisterReceiver(mediaReceiver) } catch (_:Exception) {}; receiverRegistered=false }
+  if(usbAttachReceiverRegistered) { try { unregisterReceiver(usbAttachReceiver) } catch (_:Exception) {}; usbAttachReceiverRegistered=false }
   super.onStop()
  }
  private fun detectUsbByMountedPathAsync() {
@@ -639,6 +684,8 @@ class MainActivity: Activity() {
        }
        return@runOnUiThread
       }
+      usbAttachDetectionPending=false
+      handler.removeCallbacks(usbAttachRetry)
       if(path!=lastUsbPath) {
        lastUsbPath=path
        scheduleUsbCopy(root)
@@ -721,8 +768,8 @@ class MainActivity: Activity() {
   handler.removeCallbacks(autoCopyCountdown)
   pendingUsbUri=null
   pendingUsbRoot=root
-  // Mark the mounted path immediately so the 5-second USB poll does not restart
-  // the 10-second countdown while the same drive remains connected.
+  // Remember the mounted path so duplicate mount events do not restart
+  // the 10-second automatic-copy countdown for the same drive.
   lastUsbPath=try { root.canonicalPath } catch (_:Exception) { root.absolutePath }
   usbCountdownSeconds=10
   setStatus("已检测到U盘，10秒后自动覆盖复制…",true)
@@ -1184,7 +1231,7 @@ class MainActivity: Activity() {
  }
  override fun onDestroy() {
   handler.removeCallbacks(next)
-  handler.removeCallbacks(usbPoll)
+  handler.removeCallbacks(usbAttachRetry)
   handler.removeCallbacks(autoCopyCountdown)
   pendingUsbRoot=null
   pendingUsbUri=null
