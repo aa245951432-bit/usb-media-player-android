@@ -1028,11 +1028,12 @@ class MainActivity: Activity() {
   }
   val scroll=ScrollView(this).apply {
    isFillViewport=true
-   addView(versionText,ScrollView.LayoutParams(-1,-2))
+   layoutParams=android.view.ViewGroup.LayoutParams(-1,dp(360))
+   addView(versionText,android.view.ViewGroup.LayoutParams(-1,-2))
   }
   AlertDialog.Builder(this)
    .setTitle("版本信息与更新记录")
-   .setView(scroll,dp(8),dp(4),dp(8),dp(4))
+   .setView(scroll)
    .setPositiveButton("关闭",null)
    .show()
  }
