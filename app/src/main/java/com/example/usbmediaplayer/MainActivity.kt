@@ -269,17 +269,20 @@ class MainActivity: Activity() {
     setPadding(dp(10),dp(8),dp(10),dp(8)); isClickable=true; isFocusable=true; elevation=dp(5).toFloat()
    }
    val fg=if(primary) white else Color.rgb(10,35,91)
-   if(icon=="images" || icon=="logout") {
-    val res=if(icon=="images") R.drawable.ic_images else R.drawable.ic_logout
-    tile.addView(android.widget.ImageView(this).apply {
-     setImageResource(res)
-     imageTintList=android.content.res.ColorStateList.valueOf(fg)
-     scaleType=android.widget.ImageView.ScaleType.FIT_CENTER
-     contentDescription=if(icon=="images") "图片浏览" else "退出程序"
-    },LinearLayout.LayoutParams(dp(54),dp(42)))
-   } else {
-    tile.addView(TextView(this).apply { text=icon; textSize=31f; setTextColor(fg); gravity=Gravity.CENTER },LinearLayout.LayoutParams(dp(54),-1))
+   val iconRes=when(icon) {
+    "play" -> R.drawable.ic_play
+    "images" -> R.drawable.ic_images
+    "settings" -> R.drawable.ic_settings
+    "refresh" -> R.drawable.ic_refresh
+    "logout" -> R.drawable.ic_logout
+    else -> R.drawable.ic_play
    }
+   tile.addView(android.widget.ImageView(this).apply {
+    setImageResource(iconRes)
+    imageTintList=android.content.res.ColorStateList.valueOf(fg)
+    scaleType=android.widget.ImageView.ScaleType.FIT_CENTER
+    contentDescription=title
+   },LinearLayout.LayoutParams(dp(30),dp(30)).apply { marginEnd=dp(10) })
    tile.addView(TextView(this).apply { text=title; textSize=19f; setTextColor(fg); setTypeface(Typeface.DEFAULT,Typeface.BOLD); gravity=Gravity.CENTER_VERTICAL })
    tile.setOnClickListener { action() }
    return tile
@@ -390,12 +393,12 @@ class MainActivity: Activity() {
 
   rootPanel.addView(stagePanel,LinearLayout.LayoutParams(-1,0,1f).apply { bottomMargin=dp(10) })
   categoryButtons=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER; setPadding(0,dp(3),0,dp(5)) }
-  categoryButtons.addView(actionTile("视频播放","▶",true){startCategory("video")},LinearLayout.LayoutParams(0,dp(78),1f).apply { marginEnd=dp(8) })
+  categoryButtons.addView(actionTile("视频播放","play",true){startCategory("video")},LinearLayout.LayoutParams(0,dp(78),1f).apply { marginEnd=dp(8) })
   categoryButtons.addView(actionTile("图片浏览","images",false){startCategory("image")},LinearLayout.LayoutParams(0,dp(78),1f).apply { marginStart=dp(4); marginEnd=dp(4) })
-  categoryButtons.addView(actionTile("播放设置","⚙",false){showPlaybackSettings()},LinearLayout.LayoutParams(0,dp(78),1f).apply { marginStart=dp(8) })
+  categoryButtons.addView(actionTile("播放设置","settings",false){showPlaybackSettings()},LinearLayout.LayoutParams(0,dp(78),1f).apply { marginStart=dp(8) })
   rootPanel.addView(categoryButtons,LinearLayout.LayoutParams(-1,dp(86)))
   buttons=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER; setPadding(0,dp(2),0,dp(2)) }
-  buttons.addView(actionTile("重新扫描U盘","⟳",false) {
+  buttons.addView(actionTile("重新扫描U盘","refresh",false) {
    val mounted=findMountedUsbRoot()
    if(mounted!=null) scheduleUsbCopy(mounted) else savedUri()?.let { scheduleUsbCopy(it) } ?: setStatus("请重新插入U盘",false)
   },LinearLayout.LayoutParams(0,dp(62),1f).apply { marginStart=dp(140); marginEnd=dp(8) })
