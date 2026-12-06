@@ -799,7 +799,7 @@ class MainActivity: Activity() {
     runOnUiThread {
      copying=false
      lastCopyStats=stats
-     count.text="视频 "+stats.videos+" 个  图片 "+stats.images+" 张"
+     updateMediaCounts(stats.videos,stats.images)
      setStatus("复制完成：视频 "+stats.videos+" 个，图片 "+stats.images+" 张",false)
      scanAndPlay()
     }
