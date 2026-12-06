@@ -1598,7 +1598,7 @@ class MainActivity: Activity() {
     setOnClickListener { action() }
    }
   }
-  lateinit var dialog:AlertDialog
+  var dialog:AlertDialog?=null
   val saveButton=footerButton("▣  保存设置",true) {
    val durationMs=if(selectedDurationMs==-1L) {
     val seconds=customSeconds.text.toString().trim().toLongOrNull()
@@ -1627,7 +1627,7 @@ class MainActivity: Activity() {
    } catch(e:Exception) {
     android.util.Log.e("UsbPlayer","Unable to update startup setting",e)
    }
-   dialog.dismiss()
+   dialog?.dismiss()
    if(items.isNotEmpty()) startCategory(when(selectedContentMode.toInt()) { 1 -> "video"; 2 -> "image"; else -> "all" })
    else setStatus("播放设置已保存，等待媒体资料",false)
   }
@@ -1648,15 +1648,16 @@ class MainActivity: Activity() {
   footer.addView(cancelButton,LinearLayout.LayoutParams(0,dp(62),1f).apply { marginStart=dp(8) })
   panel.addView(footer,LinearLayout.LayoutParams(-1,dp(70)))
 
-  dialog=AlertDialog.Builder(this).setView(root).create()
-  back.setOnClickListener { dialog.dismiss() }
-  dialog.setOnShowListener {
+  val settingsDialog=AlertDialog.Builder(this).setView(root).create()
+  dialog=settingsDialog
+  back.setOnClickListener { settingsDialog.dismiss() }
+  settingsDialog.setOnShowListener {
    dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
    dialog.window?.setLayout(WindowManager.LayoutParams.MATCH_PARENT,WindowManager.LayoutParams.MATCH_PARENT)
    dialog.window?.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
    dialog.window?.setDimAmount(0.18f)
   }
-  dialog.show()
+  settingsDialog.show()
  }
 
  private fun startCategory(category:String) {
