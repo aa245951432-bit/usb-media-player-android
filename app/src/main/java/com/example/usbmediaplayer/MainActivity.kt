@@ -507,7 +507,6 @@ class MainActivity: Activity() {
   categoryButtons=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER; setPadding(0,dp(3),0,dp(5)) }
   categoryButtons.addView(actionTile("视频播放","play",true){startCategory("video")},LinearLayout.LayoutParams(0,dp(78),1f).apply { marginEnd=dp(4) })
   categoryButtons.addView(actionTile("图片浏览","images",false){startCategory("image")},LinearLayout.LayoutParams(0,dp(78),1f).apply { marginStart=dp(4); marginEnd=dp(4) })
-  categoryButtons.addView(actionTile("混合播放","play",false){startCategory("all")},LinearLayout.LayoutParams(0,dp(78),1f).apply { marginStart=dp(4); marginEnd=dp(4) })
   categoryButtons.addView(actionTile("播放设置","settings",false){showPlaybackSettings()},LinearLayout.LayoutParams(0,dp(78),1f).apply { marginStart=dp(4) })
   rootPanel.addView(categoryButtons,LinearLayout.LayoutParams(-1,dp(86)))
   buttons=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER; setPadding(0,dp(2),0,dp(2)) }
@@ -1373,7 +1372,7 @@ class MainActivity: Activity() {
 
   addSection("播放内容","选择本次自动播放的媒体范围")
   val contentGroup=RadioGroup(this).apply { orientation=RadioGroup.VERTICAL }
-  addRadio(contentGroup,"视频和图片混合播放",0L,currentContentMode==0)
+  addRadio(contentGroup,"混合播放（视频和图片）",0L,currentContentMode==0)
   addRadio(contentGroup,"仅播放视频",1L,currentContentMode==1)
   addRadio(contentGroup,"仅播放图片",2L,currentContentMode==2)
   content.addView(contentGroup)
