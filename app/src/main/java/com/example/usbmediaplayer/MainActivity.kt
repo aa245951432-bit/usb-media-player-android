@@ -381,7 +381,7 @@ class MainActivity: Activity() {
   rootPanel.addView(stagePanel,LinearLayout.LayoutParams(-1,0,1f).apply { bottomMargin=dp(10) })
   categoryButtons=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER; setPadding(0,dp(3),0,dp(5)) }
   categoryButtons.addView(actionTile("视频播放","▶",true){startCategory("video")},LinearLayout.LayoutParams(0,dp(78),1f).apply { marginEnd=dp(8) })
-  categoryButtons.addView(actionTile("图片浏览","▧",false){startCategory("image")},LinearLayout.LayoutParams(0,dp(78),1f).apply { marginStart=dp(4); marginEnd=dp(4) })
+  categoryButtons.addView(actionTile("图片浏览","▣",false){startCategory("image")},LinearLayout.LayoutParams(0,dp(78),1f).apply { marginStart=dp(4); marginEnd=dp(4) })
   categoryButtons.addView(actionTile("播放设置","⚙",false){showPlaybackSettings()},LinearLayout.LayoutParams(0,dp(78),1f).apply { marginStart=dp(8) })
   rootPanel.addView(categoryButtons,LinearLayout.LayoutParams(-1,dp(86)))
   buttons=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER; setPadding(0,dp(2),0,dp(2)) }
@@ -389,7 +389,7 @@ class MainActivity: Activity() {
    val mounted=findMountedUsbRoot()
    if(mounted!=null) scheduleUsbCopy(mounted) else savedUri()?.let { scheduleUsbCopy(it) } ?: setStatus("请重新插入U盘",false)
   },LinearLayout.LayoutParams(0,dp(62),1f).apply { marginStart=dp(140); marginEnd=dp(8) })
-  buttons.addView(actionTile("退出程序","⏻",false) {
+  buttons.addView(actionTile("退出程序","↪",false) {
    AlertDialog.Builder(this).setTitle("退出播放器").setMessage("确定要退出U盘多媒体播放器吗？").setNegativeButton("取消",null).setPositiveButton("退出") { _,_ -> handler.removeCallbacks(usbPoll); handler.removeCallbacks(next); try { video.stopPlayback() } catch (_:Exception) {}; finishAffinity() }.show()
   },LinearLayout.LayoutParams(0,dp(62),1f).apply { marginStart=dp(8); marginEnd=dp(140) })
   rootPanel.addView(buttons,LinearLayout.LayoutParams(-1,dp(66)))
