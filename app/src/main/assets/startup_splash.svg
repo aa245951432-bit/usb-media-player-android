@@ -19,7 +19,7 @@
 <path d="M850 820 C930 630 1080 535 1320 490" fill="none" stroke="#ffffff" stroke-width="5" opacity=".8"/>
 <path d="M1020 -30 C1110 110 1170 190 1310 260" fill="none" stroke="#dce8f8" stroke-width="2" opacity=".55"/>
 <rect x="1150" y="22" width="104" height="42" rx="21" fill="url(#glass)" stroke="#c9d7e8" stroke-width="1.5" filter="url(#shadow)"/>
-<text x="1202" y="50" text-anchor="middle" font-family="Noto Sans CJK SC, sans-serif" font-size="22" fill="#43546b">V1.216</text>
+<text x="1202" y="50" text-anchor="middle" font-family="Noto Sans CJK SC, sans-serif" font-size="22" fill="#43546b">V1.217</text>
 <g filter="url(#shadow)">
  <rect x="493" y="60" width="294" height="282" rx="55" fill="url(#glass)" stroke="#ffffff" stroke-width="3"/>
  <rect x="499" y="66" width="282" height="270" rx="49" fill="none" stroke="#d8e5f5" stroke-width="2"/>
