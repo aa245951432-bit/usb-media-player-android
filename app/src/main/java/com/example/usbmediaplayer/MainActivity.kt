@@ -745,17 +745,18 @@ class MainActivity: Activity() {
   homeActionTiles.forEach { tile ->
    val selected=tile===active
    tile.background=GradientDrawable(GradientDrawable.Orientation.TL_BR,
-    if(selected) intArrayOf(Color.rgb(45,165,255),Color.rgb(0,83,239))
-    else intArrayOf(Color.argb(245,245,250,255),Color.argb(225,190,216,255))).apply {
-     cornerRadius=dp(20).toFloat()
-     setStroke(dp(2),if(selected) Color.WHITE else Color.argb(220,255,255,255))
+    if(selected) intArrayOf(Color.rgb(0,142,255),Color.rgb(0,78,220))
+    else intArrayOf(Color.argb(228,252,254,255),Color.argb(205,220,238,255))).apply {
+     cornerRadius=dp(22).toFloat()
+     setStroke(dp(if(selected) 2 else 1),
+      if(selected) Color.WHITE else Color.argb(225,255,255,255))
    }
-   val tint=if(selected) Color.WHITE else Color.rgb(10,35,91)
+   val tint=if(selected) Color.WHITE else Color.rgb(12,48,112)
    (tile.getChildAt(0) as? android.widget.ImageView)?.imageTintList=
     android.content.res.ColorStateList.valueOf(tint)
    (tile.getChildAt(1) as? TextView)?.setTextColor(tint)
-   tile.elevation=dp(if(selected) 8 else 5).toFloat()
-   tile.alpha=if(selected) 1f else 0.98f
+   tile.elevation=dp(if(selected) 9 else 4).toFloat()
+   tile.alpha=1f
   }
  }
  private fun focusHomeStart() {
@@ -875,9 +876,9 @@ class MainActivity: Activity() {
     orientation=LinearLayout.HORIZONTAL
     gravity=Gravity.CENTER
     background=GradientDrawable(GradientDrawable.Orientation.TL_BR,
-     intArrayOf(Color.argb(245,245,250,255),Color.argb(225,190,216,255))).apply {
-      cornerRadius=dp(20).toFloat()
-      setStroke(dp(2),Color.argb(220,255,255,255))
+     intArrayOf(Color.argb(228,252,254,255),Color.argb(205,220,238,255))).apply {
+      cornerRadius=dp(22).toFloat()
+      setStroke(dp(1),Color.argb(225,255,255,255))
      }
     setPadding(dp(10),dp(8),dp(10),dp(8))
     isClickable=true
@@ -900,10 +901,10 @@ class MainActivity: Activity() {
     scaleType=android.widget.ImageView.ScaleType.FIT_CENTER
     contentDescription=title
    }
-   tile.addView(iconView,LinearLayout.LayoutParams(dp(30),dp(30)).apply { marginEnd=dp(10) })
+   tile.addView(iconView,LinearLayout.LayoutParams(dp(38),dp(38)).apply { marginEnd=dp(12) })
    val titleView=TextView(this).apply {
     text=title
-    textSize=19f
+    textSize=20f
     setTextColor(fg)
     setTypeface(Typeface.DEFAULT,Typeface.BOLD)
     gravity=Gravity.CENTER_VERTICAL
@@ -937,39 +938,56 @@ class MainActivity: Activity() {
     val encoded=assets.open("home_background.b64").bufferedReader().use { it.readText() }
     val bytes=android.util.Base64.decode(encoded,android.util.Base64.DEFAULT)
     val bitmap=BitmapFactory.decodeByteArray(bytes,0,bytes.size)
-    android.graphics.drawable.BitmapDrawable(resources,bitmap).apply { gravity=Gravity.FILL; setFilterBitmap(true); alpha=255 }
+    val photo=android.graphics.drawable.BitmapDrawable(resources,bitmap).apply {
+     gravity=Gravity.FILL
+     setFilterBitmap(true)
+     alpha=255
+    }
+    android.graphics.drawable.LayerDrawable(arrayOf<android.graphics.drawable.Drawable>(
+     photo,ColorDrawable(Color.argb(28,255,255,255))
+    ))
    } catch(e:Exception) {
     android.util.Log.e("UsbPlayer","Home background image could not be loaded",e)
     GradientDrawable(GradientDrawable.Orientation.TL_BR,intArrayOf(Color.rgb(203,220,255),Color.rgb(229,225,255),Color.rgb(181,203,255)))
    }
    setPadding(dp(14),dp(8),dp(14),dp(8))
   }
-  headerPanel=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER_VERTICAL; setPadding(dp(10),dp(2),dp(10),dp(2)) }
+  headerPanel=LinearLayout(this).apply {
+   orientation=LinearLayout.HORIZONTAL
+   gravity=Gravity.CENTER_VERTICAL
+   setPadding(dp(12),dp(3),dp(12),dp(3))
+   background=GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
+    intArrayOf(Color.argb(238,255,255,255),Color.argb(218,228,242,255))).apply {
+     cornerRadius=dp(22).toFloat()
+     setStroke(dp(1),Color.argb(235,255,255,255))
+   }
+   elevation=dp(5).toFloat()
+  }
   val logo=TextView(this).apply {
    text="▶"; textSize=36f; gravity=Gravity.CENTER; setTextColor(white)
    background=GradientDrawable(GradientDrawable.Orientation.TL_BR,intArrayOf(Color.rgb(0,225,255),Color.rgb(0,70,220))).apply { cornerRadius=dp(18).toFloat(); setStroke(dp(3),Color.rgb(100,235,255)) }
   }
   headerPanel.addView(logo,LinearLayout.LayoutParams(dp(76),dp(66)).apply { marginEnd=dp(20) })
   val heading=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; gravity=Gravity.CENTER_VERTICAL }
-  heading.addView(label("U盘多媒体播放器",29f,white,true).apply { setShadowLayer(dp(4).toFloat(),0f,dp(2).toFloat(),Color.rgb(0,25,75)) })
-  heading.addView(label("本地播放 · U盘自动更新",14f,Color.rgb(245,250,255)).apply { setShadowLayer(dp(3).toFloat(),0f,dp(1).toFloat(),Color.rgb(0,25,75)) })
+  heading.addView(label("U盘多媒体播放器",29f,navy,true))
+  heading.addView(label("高清本地播放 · U盘自动更新",14f,Color.rgb(54,94,151)))
   headerPanel.addView(heading,LinearLayout.LayoutParams(0,-1,1f))
   val clock=LinearLayout(this).apply {
    orientation=LinearLayout.HORIZONTAL
    gravity=Gravity.CENTER_VERTICAL
    background=GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
-    intArrayOf(Color.argb(220,31,103,205),Color.argb(205,74,74,190))).apply {
+    intArrayOf(Color.argb(236,255,255,255),Color.argb(218,221,239,255))).apply {
      cornerRadius=dp(32).toFloat()
-     setStroke(dp(1),Color.argb(235,220,245,255))
+     setStroke(dp(1),Color.argb(235,255,255,255))
     }
    elevation=dp(4).toFloat()
    setPadding(dp(14),dp(5),dp(14),dp(5))
   }
-  clockTimeView=label("",34f,white,true).apply { gravity=Gravity.CENTER; includeFontPadding=false }
+  clockTimeView=label("",34f,navy,true).apply { gravity=Gravity.CENTER; includeFontPadding=false }
   val clockDivider=View(this).apply { setBackgroundColor(Color.argb(210,255,255,255)) }
   val dateColumn=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; gravity=Gravity.CENTER_VERTICAL }
-  clockDateView=label("",16f,white,true).apply { gravity=Gravity.CENTER_VERTICAL; includeFontPadding=false }
-  clockWeekdayView=label("",15f,white,true).apply { gravity=Gravity.CENTER_VERTICAL; includeFontPadding=false }
+  clockDateView=label("",16f,navy,true).apply { gravity=Gravity.CENTER_VERTICAL; includeFontPadding=false }
+  clockWeekdayView=label("",15f,Color.rgb(49,91,148),true).apply { gravity=Gravity.CENTER_VERTICAL; includeFontPadding=false }
   dateColumn.addView(clockDateView)
   dateColumn.addView(clockWeekdayView)
   clock.addView(clockTimeView,LinearLayout.LayoutParams(dp(105),-1))
@@ -1019,17 +1037,22 @@ class MainActivity: Activity() {
   count=label("",1f,white)
   count.visibility=View.GONE
   statusPanel.addView(mediaCounts)
-  rootPanel.addView(statusPanel,LinearLayout.LayoutParams(-1,dp(58)).apply { topMargin=dp(4); bottomMargin=dp(8) })
+
 
   stagePanel=FrameLayout(this).apply {
    // The home page keeps its transparent framed stage. Playback switches this
    // view to a dedicated full-screen black surface so no home-layout margins remain.
-   setBackgroundColor(Color.TRANSPARENT)
+   background=GradientDrawable(GradientDrawable.Orientation.TL_BR,
+    intArrayOf(Color.argb(198,247,252,255),Color.argb(155,218,240,255))).apply {
+     cornerRadius=dp(24).toFloat()
+     setStroke(dp(1),Color.argb(235,255,255,255))
+    }
    foreground=GradientDrawable().apply {
     setColor(Color.TRANSPARENT)
-    cornerRadius=dp(22).toFloat()
+    cornerRadius=dp(24).toFloat()
     setStroke(dp(2),Color.argb(235,255,255,255))
    }
+   minimumHeight=dp(190)
    clipToOutline=false
   }
   image=ImageView(this).apply { scaleType=ImageView.ScaleType.CENTER_CROP; visibility=View.GONE }
@@ -1038,14 +1061,42 @@ class MainActivity: Activity() {
    visibility=View.GONE
   }
   idlePanel=LinearLayout(this).apply {
-   orientation=LinearLayout.VERTICAL; gravity=Gravity.CENTER
-   background=android.graphics.drawable.ColorDrawable(Color.TRANSPARENT)
+   orientation=LinearLayout.VERTICAL
+   gravity=Gravity.CENTER
+   background=ColorDrawable(Color.TRANSPARENT)
    setPadding(dp(14),dp(8),dp(14),dp(8))
   }
-  val heroTitle=label("▶",54f,white,true).apply { gravity=Gravity.CENTER }
-  idlePanel.addView(heroTitle,LinearLayout.LayoutParams(-1,dp(58)))
-  idlePanel.addView(label("多媒体展示播放系统",31f,white,true).apply { gravity=Gravity.CENTER; setShadowLayer(dp(5).toFloat(),0f,dp(2).toFloat(),Color.rgb(0,20,65)) },LinearLayout.LayoutParams(-1,dp(48)))
-  idlePanel.addView(label("插入U盘即可自动更新媒体内容",14f,Color.rgb(255,255,255)).apply { gravity=Gravity.CENTER; setShadowLayer(dp(4).toFloat(),0f,dp(2).toFloat(),Color.rgb(0,20,65)) })
+  val extensionIcon=LinearLayout(this).apply {
+   orientation=LinearLayout.VERTICAL
+   gravity=Gravity.CENTER
+  }
+  repeat(2) {
+   val iconRow=LinearLayout(this).apply {
+    orientation=LinearLayout.HORIZONTAL
+    gravity=Gravity.CENTER
+   }
+   repeat(2) {
+    val square=View(this@MainActivity).apply {
+     background=GradientDrawable(GradientDrawable.Orientation.TL_BR,
+      intArrayOf(Color.rgb(62,190,255),Color.rgb(0,103,232))).apply {
+       cornerRadius=dp(7).toFloat()
+       setStroke(dp(1),Color.argb(235,255,255,255))
+      }
+     elevation=dp(3).toFloat()
+    }
+    iconRow.addView(square,LinearLayout.LayoutParams(dp(28),dp(28)).apply {
+     setMargins(dp(4),dp(3),dp(4),dp(3))
+    })
+   }
+   extensionIcon.addView(iconRow)
+  }
+  idlePanel.addView(extensionIcon,LinearLayout.LayoutParams(-2,dp(70)))
+  idlePanel.addView(label("功能扩展区",30f,navy,true).apply {
+   gravity=Gravity.CENTER
+  },LinearLayout.LayoutParams(-1,dp(44)))
+  idlePanel.addView(label("预留空间 · 后续可增加新功能",18f,Color.rgb(39,83,143),true).apply {
+   gravity=Gravity.CENTER
+  },LinearLayout.LayoutParams(-1,dp(34)))
   stagePanel.addView(video,FrameLayout.LayoutParams(-1,-1))
   stagePanel.addView(image,FrameLayout.LayoutParams(-1,-1))
   stagePanel.addView(idlePanel,FrameLayout.LayoutParams(-1,-1))
@@ -1110,6 +1161,10 @@ class MainActivity: Activity() {
    showExitConfirmation()
   },LinearLayout.LayoutParams(0,dp(62),1f).apply { marginStart=dp(8); marginEnd=dp(140) })
   rootPanel.addView(buttons,LinearLayout.LayoutParams(-1,dp(66)))
+  rootPanel.addView(statusPanel,LinearLayout.LayoutParams(-1,dp(58)).apply {
+   topMargin=dp(6)
+   bottomMargin=dp(2)
+  })
   setContentView(rootPanel)
   focusHomeStart()
   handler.removeCallbacks(progressUpdater)
