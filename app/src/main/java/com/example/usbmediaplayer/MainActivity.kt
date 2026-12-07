@@ -293,11 +293,8 @@ class MainActivity: Activity() {
   override fun onReceive(context:Context?,intent:Intent?) {
    when(intent?.action) {
     android.hardware.usb.UsbManager.ACTION_USB_DEVICE_ATTACHED -> {
-     usbAttachDetectionPending=true
-     usbAttachRetryCount=0
-     handler.removeCallbacks(usbAttachRetry)
      setStatus("检测到USB设备，正在识别U盘…",true)
-     handler.postDelayed(usbAttachRetry,250)
+     requestUsbDetectionWithRetry()
     }
     android.hardware.usb.UsbManager.ACTION_USB_DEVICE_DETACHED -> {
      if(lastUsbPath!=null) clearUsbConnectionSession()
@@ -310,14 +307,9 @@ class MainActivity: Activity() {
    try {
     when(intent?.action) {
      Intent.ACTION_MEDIA_MOUNTED -> {
-      usbAttachDetectionPending=false
-      handler.removeCallbacks(usbAttachRetry)
       setStatus("检测到U盘，正在识别…", true)
       scheduleUsbEventMessage(true)
-      handler.post {
-       try { detectUsbByMountedPathAsync() }
-       catch(e:Exception) { android.util.Log.e("UsbPlayer","USB mount detection failed",e); setStatus("U盘检测失败，请点击重新扫描",false) }
-      }
+      requestUsbDetectionWithRetry()
      }
      Intent.ACTION_MEDIA_EJECT, Intent.ACTION_MEDIA_REMOVED -> {
       clearUsbConnectionSession()
@@ -508,7 +500,20 @@ class MainActivity: Activity() {
  override fun onNewIntent(intent:Intent) {
   super.onNewIntent(intent)
   setIntent(intent)
-  if(intent.getBooleanExtra(StartupReceiver.EXTRA_USB_MOUNTED,false)) scheduleUsbEventMessage(true)
+  if(intent.getBooleanExtra(StartupReceiver.EXTRA_USB_MOUNTED,false)) {
+   scheduleUsbEventMessage(true)
+   // StartupReceiver uses SINGLE_TOP when the player is already open.
+   // A new intent must therefore trigger the USB/APK scan explicitly.
+   requestUsbDetectionWithRetry()
+  }
+ }
+
+ private fun requestUsbDetectionWithRetry() {
+  if(isFinishing || isDestroyed) return
+  usbAttachDetectionPending=true
+  usbAttachRetryCount=0
+  handler.removeCallbacks(usbAttachRetry)
+  handler.postDelayed(usbAttachRetry,250L)
  }
 
  override fun onCreate(savedInstanceState:Bundle?) {
@@ -1787,7 +1792,7 @@ class MainActivity: Activity() {
     usbAttachReceiverRegistered=true
    } catch(e:Exception) { android.util.Log.w("UsbPlayer","USB attach receiver unavailable",e) }
   }
-  detectUsbByMountedPathAsync()
+  requestUsbDetectionWithRetry()
  }
  override fun onStop() {
   usbAttachDetectionPending=false
@@ -1803,6 +1808,7 @@ class MainActivity: Activity() {
     try {
      val root=findMountedUsbRoot()
      val path=if(root==null) null else try { root.canonicalPath } catch (_:Exception) { root.absolutePath }
+     val updateApkPresent=root?.let { File(it,"USB_PLAYER_UPDATE/USB-Media-Player.apk").isFile } ?: false
      val updateCandidate=if(root!=null) findUsbUpdateCandidate(root) else null
      runOnUiThread {
       detectionBusy.set(false)
@@ -1831,8 +1837,13 @@ class MainActivity: Activity() {
       updateDeviceStorageInfo()
       if(updateCandidate!=null) {
        showUsbUpdateDialog(updateCandidate,root)
-      } else if(path!=lastUsbPath) {
-       scheduleUsbCopy(root)
+      } else {
+       if(updateApkPresent) {
+        val current=getInstalledVersionName()
+        Toast.makeText(this,"检测到升级文件，但它不是高于当前版本 V$current 且签名匹配的安装包。请放入更高版本的正式APK。",Toast.LENGTH_LONG).show()
+        android.util.Log.w("UsbPlayer","USB update APK present but not eligible; installed=$current")
+       }
+       if(path!=lastUsbPath) scheduleUsbCopy(root)
       }
       // Same path means this USB insertion has already been processed.
       // Keep the current status and never start another automatic copy.
@@ -1895,6 +1906,7 @@ class MainActivity: Activity() {
    }
   } catch (_:Exception) {}
 
+  var firstMountedRoot:File?=null
   for(root in candidates.values) {
    try {
     val path=root.canonicalPath
@@ -1904,10 +1916,12 @@ class MainActivity: Activity() {
     val legacyMount=path.startsWith("/mnt/media_rw/") || path.startsWith("/mnt/usb") || path.startsWith("/mnt/udisk")
     val removable=try { android.os.Build.VERSION.SDK_INT<21 || Environment.isExternalStorageRemovable(root) } catch (_:Exception) { false }
     if(!legacyMount && (!mountedBySystem || !removable)) continue
-    return root
+    // Prefer the removable volume that actually contains the update package.
+    if(File(root,"USB_PLAYER_UPDATE/USB-Media-Player.apk").isFile) return root
+    if(firstMountedRoot==null) firstMountedRoot=root
    } catch (_:Exception) {}
   }
-  return null
+  return firstMountedRoot
  }
 
  private fun findUsbUpdateCandidate(root:File):UsbUpdateCandidate? {
