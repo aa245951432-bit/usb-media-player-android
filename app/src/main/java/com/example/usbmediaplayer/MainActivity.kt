@@ -386,12 +386,12 @@ class MainActivity: Activity() {
 
  override fun dispatchKeyEvent(event:android.view.KeyEvent):Boolean {
   val key=event.keyCode
+  // R106's Linux KEY_REPLY (232) is mapped by its Generic.kl to Android DPAD_CENTER.
   val centerKey=key==android.view.KeyEvent.KEYCODE_DPAD_CENTER ||
    key==android.view.KeyEvent.KEYCODE_ENTER ||
    key==android.view.KeyEvent.KEYCODE_NUMPAD_ENTER ||
-   key==android.view.KeyEvent.KEYCODE_BUTTON_A ||
-   key==232
-  val muteKey=key==android.view.KeyEvent.KEYCODE_VOLUME_MUTE || key==113
+   key==android.view.KeyEvent.KEYCODE_BUTTON_A
+  val muteKey=key==android.view.KeyEvent.KEYCODE_VOLUME_MUTE
   val playback=isPlaybackVisible()
 
   if(event.action==android.view.KeyEvent.ACTION_DOWN &&
@@ -407,10 +407,6 @@ class MainActivity: Activity() {
    if(muteKey || centerKey || key==android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE ||
     (key==android.view.KeyEvent.KEYCODE_MENU && !playback)) return true
    if(playback) {
-    if((key==android.view.KeyEvent.KEYCODE_DPAD_LEFT || key==android.view.KeyEvent.KEYCODE_DPAD_RIGHT) &&
-     videoControls.visibility==View.VISIBLE && videoControlProgress.visibility==View.VISIBLE && videoControlProgress.hasFocus()) {
-     return super.dispatchKeyEvent(event)
-    }
     if(key==android.view.KeyEvent.KEYCODE_DPAD_LEFT ||
      key==android.view.KeyEvent.KEYCODE_DPAD_RIGHT ||
      key==android.view.KeyEvent.KEYCODE_DPAD_UP ||
@@ -432,23 +428,17 @@ class MainActivity: Activity() {
    if(playback) {
     when(key) {
      android.view.KeyEvent.KEYCODE_DPAD_LEFT -> {
-      if(videoControls.visibility==View.VISIBLE && videoControlProgress.visibility==View.VISIBLE && videoControlProgress.hasFocus()) {
-       return super.dispatchKeyEvent(event)
-      }
-      if(event.repeatCount==0) { previous(); showVideoControls() }
+       if(event.repeatCount==0) { previous(); showVideoControls() }
       return true
      }
      android.view.KeyEvent.KEYCODE_DPAD_RIGHT -> {
-      if(videoControls.visibility==View.VISIBLE && videoControlProgress.visibility==View.VISIBLE && videoControlProgress.hasFocus()) {
-       return super.dispatchKeyEvent(event)
-      }
-      if(event.repeatCount==0) { advance(); showVideoControls() }
+       if(event.repeatCount==0) { advance(); showVideoControls() }
       return true
      }
      android.view.KeyEvent.KEYCODE_DPAD_UP -> {
       if(event.repeatCount==0) {
        showVideoControls()
-       if(video.visibility==View.VISIBLE) videoControlProgress.requestFocus() else videoControlPlay.requestFocus()
+       videoControlPlay.requestFocus()
       }
       return true
      }
@@ -911,8 +901,7 @@ class MainActivity: Activity() {
   stagePanel.addView(image,FrameLayout.LayoutParams(-1,-1))
   stagePanel.addView(idlePanel,FrameLayout.LayoutParams(-1,-1))
   videoControls=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(dp(18),dp(10),dp(18),dp(10)); background=rounded(Color.argb(220,5,25,75),14); visibility=View.GONE; isClickable=true }
-  videoControlProgress=SeekBar(this).apply { max=1000; isFocusable=true }
-  installRemoteFocus(videoControlProgress)
+  videoControlProgress=SeekBar(this).apply { max=1000; isFocusable=false }
   videoControlProgress.setOnSeekBarChangeListener(object:SeekBar.OnSeekBarChangeListener {
    override fun onStartTrackingTouch(seekBar:SeekBar?) { draggingProgress=true }
    override fun onStopTrackingTouch(seekBar:SeekBar?) { draggingProgress=false; try { if(video.duration>0) video.seekTo(video.duration*videoControlProgress.progress/1000) } catch (_:Exception) {}; showVideoControls() }
