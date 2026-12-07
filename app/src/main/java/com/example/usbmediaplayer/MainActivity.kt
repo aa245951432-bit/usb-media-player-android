@@ -2003,14 +2003,15 @@ class MainActivity: Activity() {
     if(!candidate.apkFile.isFile || !candidate.apkFile.canRead()) error("升级U盘已移除或文件不可读取")
     val sourceSize=candidate.apkFile.length()
     if(sourceSize<=0L || sourceSize>200L*1024L*1024L) error("升级文件大小异常")
-    val updateDir=File(cacheDir,"usb_updates")
+    val updateRoot=File(cacheDir,"usb_updates")
+    val updateDir=File(updateRoot,"USB_PLAYER_UPDATE")
     if(!updateDir.exists() && !updateDir.mkdirs()) error("无法创建升级缓存目录")
     val cached=File(updateDir,"USB-Media-Player.apk")
     candidate.apkFile.inputStream().use { input ->
      FileOutputStream(cached).use { output -> input.copyTo(output) }
     }
     if(cached.length()!=sourceSize) error("升级文件复制不完整")
-    val verified=findUsbUpdateCandidate(updateDir)
+    val verified=findUsbUpdateCandidate(updateRoot)
     if(verified==null || verified.versionCode!=candidate.versionCode) error("升级文件复核失败")
     runOnUiThread {
      if(isFinishing || isDestroyed) return@runOnUiThread
