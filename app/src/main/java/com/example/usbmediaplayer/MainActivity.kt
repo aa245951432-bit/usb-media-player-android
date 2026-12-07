@@ -1500,7 +1500,7 @@ class MainActivity: Activity() {
  }
 
  private fun copyStreamWithProgress(input:java.io.InputStream,output:java.io.OutputStream,relativePath:String,state:CopyProgressState) {
-  publishCopyProgress(state,relativePath,true)
+  publishCopyProgress(state,relativePath,state.copiedFiles==0)
   val buffer=ByteArray(64*1024)
   while(true) {
    checkCopyActive()
@@ -1511,7 +1511,7 @@ class MainActivity: Activity() {
    publishCopyProgress(state,relativePath,false)
   }
   state.copiedFiles++
-  publishCopyProgress(state,relativePath,true)
+  publishCopyProgress(state,relativePath,false)
  }
 
  private fun copyUsbPath(root:File) {
