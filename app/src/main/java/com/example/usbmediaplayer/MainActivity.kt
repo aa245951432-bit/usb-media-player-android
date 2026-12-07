@@ -386,7 +386,7 @@ class MainActivity: Activity() {
 
  override fun dispatchKeyEvent(event:android.view.KeyEvent):Boolean {
   val key=event.keyCode
-  // R106's Linux KEY_REPLY (232) is mapped by its Generic.kl to Android DPAD_CENTER.
+  // R106's 20050030_pwm.kl maps Linux KEY_REPLY (232) to Android DPAD_CENTER.
   val centerKey=key==android.view.KeyEvent.KEYCODE_DPAD_CENTER ||
    key==android.view.KeyEvent.KEYCODE_ENTER ||
    key==android.view.KeyEvent.KEYCODE_NUMPAD_ENTER ||
