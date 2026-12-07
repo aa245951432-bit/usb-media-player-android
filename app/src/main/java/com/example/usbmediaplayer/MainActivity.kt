@@ -197,7 +197,12 @@ class MainActivity: Activity() {
  private lateinit var videoControls:LinearLayout
  private lateinit var videoControlProgress:SeekBar
  private lateinit var videoControlPlay:Button
- private val hideVideoControls=Runnable { if(::videoControls.isInitialized && video.visibility==View.VISIBLE) videoControls.visibility=View.GONE }
+ private val hideVideoControls=Runnable {
+  if(::videoControls.isInitialized &&
+   ((::video.isInitialized && video.visibility==View.VISIBLE) || (::image.isInitialized && image.visibility==View.VISIBLE))) {
+   videoControls.visibility=View.GONE
+  }
+ }
  private lateinit var usbRemovedOverlay:TextView
  private val hideUsbRemoved=Runnable { if(::usbRemovedOverlay.isInitialized) usbRemovedOverlay.visibility=View.GONE }
  private lateinit var idlePanel:LinearLayout
@@ -361,6 +366,137 @@ class MainActivity: Activity() {
  override fun onWindowFocusChanged(hasFocus:Boolean) {
   super.onWindowFocusChanged(hasFocus)
   if(hasFocus) applyImmersiveMode()
+ }
+
+ private fun isPlaybackVisible():Boolean {
+  return (::video.isInitialized && video.visibility==View.VISIBLE) ||
+   (::image.isInitialized && image.visibility==View.VISIBLE)
+ }
+
+ private fun handleHomeConfirm():Boolean {
+  val focused=currentFocus
+  if(focused!=null && focused.isShown && focused.isFocusable && focused.performClick()) return true
+  if(::categoryButtons.isInitialized && categoryButtons.childCount>0) {
+   val first=categoryButtons.getChildAt(0)
+   first.requestFocus()
+   return first.performClick()
+  }
+  return false
+ }
+
+ override fun dispatchKeyEvent(event:android.view.KeyEvent):Boolean {
+  val key=event.keyCode
+  val centerKey=key==android.view.KeyEvent.KEYCODE_DPAD_CENTER ||
+   key==android.view.KeyEvent.KEYCODE_ENTER ||
+   key==android.view.KeyEvent.KEYCODE_NUMPAD_ENTER ||
+   key==android.view.KeyEvent.KEYCODE_BUTTON_A ||
+   key==232
+  val muteKey=key==android.view.KeyEvent.KEYCODE_VOLUME_MUTE || key==113
+  val playback=isPlaybackVisible()
+
+  if(event.action==android.view.KeyEvent.ACTION_DOWN &&
+   (key==android.view.KeyEvent.KEYCODE_DPAD_LEFT ||
+    key==android.view.KeyEvent.KEYCODE_DPAD_RIGHT ||
+    key==android.view.KeyEvent.KEYCODE_DPAD_UP ||
+    key==android.view.KeyEvent.KEYCODE_DPAD_DOWN ||
+    centerKey || muteKey || key==android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)) {
+   android.util.Log.i("UsbPlayer","Remote key received: keyCode=$key scanCode=${event.scanCode} device=${event.device?.name}")
+  }
+
+  if(event.action==android.view.KeyEvent.ACTION_UP) {
+   if(muteKey || centerKey || key==android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE ||
+    (key==android.view.KeyEvent.KEYCODE_MENU && !playback)) return true
+   if(playback) {
+    if((key==android.view.KeyEvent.KEYCODE_DPAD_LEFT || key==android.view.KeyEvent.KEYCODE_DPAD_RIGHT) &&
+     videoControls.visibility==View.VISIBLE && videoControlProgress.visibility==View.VISIBLE && videoControlProgress.hasFocus()) {
+     return super.dispatchKeyEvent(event)
+    }
+    if(key==android.view.KeyEvent.KEYCODE_DPAD_LEFT ||
+     key==android.view.KeyEvent.KEYCODE_DPAD_RIGHT ||
+     key==android.view.KeyEvent.KEYCODE_DPAD_UP ||
+     key==android.view.KeyEvent.KEYCODE_DPAD_DOWN ||
+     key==android.view.KeyEvent.KEYCODE_MEDIA_PLAY ||
+     key==android.view.KeyEvent.KEYCODE_MEDIA_PAUSE) return true
+   }
+  }
+
+  if(event.action==android.view.KeyEvent.ACTION_DOWN) {
+   if(muteKey) {
+    if(event.repeatCount==0) toggleMuteFromRemote()
+    return true
+   }
+   if(key==android.view.KeyEvent.KEYCODE_MENU && !playback) {
+    if(event.repeatCount==0) showPlaybackSettings()
+    return true
+   }
+   if(playback) {
+    when(key) {
+     android.view.KeyEvent.KEYCODE_DPAD_LEFT -> {
+      if(videoControls.visibility==View.VISIBLE && videoControlProgress.visibility==View.VISIBLE && videoControlProgress.hasFocus()) {
+       return super.dispatchKeyEvent(event)
+      }
+      if(event.repeatCount==0) { previous(); showVideoControls() }
+      return true
+     }
+     android.view.KeyEvent.KEYCODE_DPAD_RIGHT -> {
+      if(videoControls.visibility==View.VISIBLE && videoControlProgress.visibility==View.VISIBLE && videoControlProgress.hasFocus()) {
+       return super.dispatchKeyEvent(event)
+      }
+      if(event.repeatCount==0) { advance(); showVideoControls() }
+      return true
+     }
+     android.view.KeyEvent.KEYCODE_DPAD_UP -> {
+      if(event.repeatCount==0) {
+       showVideoControls()
+       if(video.visibility==View.VISIBLE) videoControlProgress.requestFocus() else videoControlPlay.requestFocus()
+      }
+      return true
+     }
+     android.view.KeyEvent.KEYCODE_DPAD_DOWN -> {
+      if(event.repeatCount==0) {
+       showVideoControls()
+       videoControlPlay.requestFocus()
+      }
+      return true
+     }
+     android.view.KeyEvent.KEYCODE_DPAD_CENTER,
+     android.view.KeyEvent.KEYCODE_ENTER,
+     android.view.KeyEvent.KEYCODE_NUMPAD_ENTER,
+     android.view.KeyEvent.KEYCODE_BUTTON_A,
+     232,
+     android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> {
+      if(event.repeatCount==0) { togglePlayback(); showVideoControls() }
+      return true
+     }
+     android.view.KeyEvent.KEYCODE_MEDIA_PLAY -> {
+      if(event.repeatCount==0) {
+       val shouldStart=(video.visibility==View.VISIBLE && !video.isPlaying) ||
+        (image.visibility==View.VISIBLE && imagePaused)
+       if(shouldStart) togglePlayback()
+       showVideoControls()
+      }
+      return true
+     }
+     android.view.KeyEvent.KEYCODE_MEDIA_PAUSE -> {
+      if(event.repeatCount==0) {
+       val shouldPause=(video.visibility==View.VISIBLE && video.isPlaying) ||
+        (image.visibility==View.VISIBLE && !imagePaused)
+       if(shouldPause) togglePlayback()
+       showVideoControls()
+      }
+      return true
+     }
+    }
+   } else if(centerKey) {
+    if(event.repeatCount==0) return handleHomeConfirm()
+    return true
+   }
+  }
+  return super.dispatchKeyEvent(event)
+ }
+
+ override fun onBackPressed() {
+  if(isPlaybackVisible()) returnToMainMenu() else showExitConfirmation()
  }
 
  override fun onCreate(savedInstanceState:Bundle?) {
@@ -548,9 +684,30 @@ class MainActivity: Activity() {
    dialog.window?.setLayout(width,WindowManager.LayoutParams.WRAP_CONTENT)
   }
   dialog.show()
+  dialog.window?.decorView?.post { if(dialog.isShowing) cancel.requestFocus() }
  }
 
  private fun dp(v:Int)= (v*resources.displayMetrics.density+0.5f).toInt()
+ private fun installRemoteFocus(view:View) {
+  if(!view.isFocusable) return
+  val focusOutline=GradientDrawable().apply {
+   setColor(Color.TRANSPARENT)
+   cornerRadius=dp(12).toFloat()
+   setStroke(dp(3),Color.rgb(0,205,255))
+  }
+  view.setOnFocusChangeListener { target,hasFocus ->
+   target.foreground=if(hasFocus) focusOutline else null
+   target.elevation=dp(if(hasFocus) 9 else 3).toFloat()
+  }
+ }
+ private fun focusHomeStart() {
+  if(!::categoryButtons.isInitialized) return
+  handler.post {
+   if(!isFinishing && categoryButtons.visibility==View.VISIBLE && categoryButtons.childCount>0) {
+    categoryButtons.getChildAt(0).requestFocus()
+   }
+  }
+ }
  private fun rounded(color:Int, radius:Int=12):GradientDrawable=GradientDrawable().apply {
   setColor(color); cornerRadius=dp(radius).toFloat()
  }
@@ -605,6 +762,7 @@ class MainActivity: Activity() {
    gravity=Gravity.CENTER
   })
   tile.setOnClickListener { action() }
+  installRemoteFocus(tile)
   return tile
  }
  private fun buildChineseUi() {
@@ -636,6 +794,7 @@ class MainActivity: Activity() {
    },LinearLayout.LayoutParams(dp(30),dp(30)).apply { marginEnd=dp(10) })
    tile.addView(TextView(this).apply { text=title; textSize=19f; setTextColor(fg); setTypeface(Typeface.DEFAULT,Typeface.BOLD); gravity=Gravity.CENTER_VERTICAL })
    tile.setOnClickListener { action() }
+   installRemoteFocus(tile)
    return tile
   }
   rootPanel=LinearLayout(this).apply {
@@ -752,7 +911,8 @@ class MainActivity: Activity() {
   stagePanel.addView(image,FrameLayout.LayoutParams(-1,-1))
   stagePanel.addView(idlePanel,FrameLayout.LayoutParams(-1,-1))
   videoControls=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(dp(18),dp(10),dp(18),dp(10)); background=rounded(Color.argb(220,5,25,75),14); visibility=View.GONE; isClickable=true }
-  videoControlProgress=SeekBar(this).apply { max=1000 }
+  videoControlProgress=SeekBar(this).apply { max=1000; isFocusable=true }
+  installRemoteFocus(videoControlProgress)
   videoControlProgress.setOnSeekBarChangeListener(object:SeekBar.OnSeekBarChangeListener {
    override fun onStartTrackingTouch(seekBar:SeekBar?) { draggingProgress=true }
    override fun onStopTrackingTouch(seekBar:SeekBar?) { draggingProgress=false; try { if(video.duration>0) video.seekTo(video.duration*videoControlProgress.progress/1000) } catch (_:Exception) {}; showVideoControls() }
@@ -760,13 +920,21 @@ class MainActivity: Activity() {
   })
   videoControls.addView(videoControlProgress,LinearLayout.LayoutParams(-1,dp(30)))
   val vc=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER }
-  fun vbtn(t:String,fn:()->Unit)=Button(this).apply { text=t; textSize=14f; setTextColor(white); setBackgroundColor(Color.TRANSPARENT); setOnClickListener { fn(); showVideoControls() } }
+  fun vbtn(t:String,fn:()->Unit)=Button(this).apply {
+   text=t
+   textSize=14f
+   setTextColor(white)
+   setBackgroundColor(Color.TRANSPARENT)
+   installRemoteFocus(this)
+   setOnClickListener { fn(); showVideoControls() }
+  }
   vc.addView(vbtn("上一项"){previous()},LinearLayout.LayoutParams(0,dp(44),1f))
-  videoControlPlay=vbtn("暂停"){togglePlayback(); videoControlPlay.text=if(video.isPlaying) "暂停" else "播放"}
+  videoControlPlay=vbtn("暂停"){togglePlayback(); updatePlaybackControlLabel()}
   vc.addView(videoControlPlay,LinearLayout.LayoutParams(0,dp(44),1f))
   vc.addView(vbtn("下一项"){advance()},LinearLayout.LayoutParams(0,dp(44),1f))
   videoControls.addView(vc)
-  video.setOnClickListener { showVideoControls() }
+  video.setOnTouchListener(createPlaybackTouchListener())
+  image.setOnTouchListener(createPlaybackTouchListener())
   stagePanel.addView(videoControls,FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM))
   hiddenMenuHotspot=View(this).apply { alpha=0.01f; isClickable=true; contentDescription="返回主菜单"; visibility=View.GONE; setOnClickListener { returnToMainMenu() } }
   stagePanel.addView(hiddenMenuHotspot,FrameLayout.LayoutParams(dp(90),dp(70),Gravity.BOTTOM or Gravity.RIGHT))
@@ -787,6 +955,7 @@ class MainActivity: Activity() {
   },LinearLayout.LayoutParams(0,dp(62),1f).apply { marginStart=dp(8); marginEnd=dp(140) })
   rootPanel.addView(buttons,LinearLayout.LayoutParams(-1,dp(66)))
   setContentView(rootPanel)
+  focusHomeStart()
   handler.removeCallbacks(progressUpdater)
   handler.post(progressUpdater)
   handler.removeCallbacks(clockUpdater)
@@ -964,6 +1133,7 @@ class MainActivity: Activity() {
     image.setImageURI(Uri.fromFile(file))
     if(image.drawable==null) throw IllegalArgumentException("Android could not decode this GIF image")
     consecutivePlaybackErrors=0
+    updatePlaybackControlLabel()
     scheduleImageAdvance(generation)
    } catch(t:Throwable) {
     android.util.Log.e("UsbPlayer","GIF display failed: ${file.name}",t)
@@ -994,6 +1164,7 @@ class MainActivity: Activity() {
      try { old.recycle() } catch(_:Exception) {}
     }
     consecutivePlaybackErrors=0
+    updatePlaybackControlLabel()
     android.util.Log.i("UsbPlayer","Image displayed: ${file.name}, bitmap=${decoded!!.width}x${decoded!!.height}")
     scheduleImageAdvance(generation)
    }
@@ -1001,20 +1172,27 @@ class MainActivity: Activity() {
  }
 
  private fun previous() {
-  if(activeItems.isNotEmpty()) { index=(index-1+activeItems.size)%activeItems.size; play() }
+  if(activeItems.isNotEmpty()) {
+   consecutivePlaybackErrors=0
+   index=(index-1+activeItems.size)%activeItems.size
+   play()
+  }
  }
  private fun togglePlayback() {
   try {
    if(video.visibility==View.VISIBLE) {
     if(video.isPlaying) video.pause() else video.start()
-    if(::videoControlPlay.isInitialized) videoControlPlay.text=if(video.isPlaying) "暂停" else "播放"
    } else if(image.visibility==View.VISIBLE) {
-    if(imagePaused) { imagePaused=false; scheduleImageAdvance(playbackGeneration) } else { cancelScheduledImageAdvance(); imagePaused=true }
+    if(imagePaused) { imagePaused=false; scheduleImageAdvance(playbackGeneration) }
+    else { cancelScheduledImageAdvance(); imagePaused=true }
    } else if(items.isNotEmpty()) {
     val selected=getSharedPreferences("player",0).getInt("mode",0)
     startCategory(when(selected) { 1 -> "video"; 2 -> "image"; else -> "all" })
    } else setStatus("请先插入U盘",false)
-  } catch(e:Exception) { setStatus("播放控制暂不可用",false) }
+  } catch(e:Exception) {
+   setStatus("播放控制暂不可用",false)
+  }
+  updatePlaybackControlLabel()
  }
  private val progressUpdater=object:Runnable {
   override fun run() {
@@ -1778,8 +1956,51 @@ class MainActivity: Activity() {
   }
   return CopyStats(videos,images)
  }
+ private fun updatePlaybackControlLabel() {
+  if(!::videoControlPlay.isInitialized) return
+  val playing=when {
+   ::video.isInitialized && video.visibility==View.VISIBLE -> try { video.isPlaying } catch(_:Exception) { false }
+   ::image.isInitialized && image.visibility==View.VISIBLE -> !imagePaused
+   else -> false
+  }
+  videoControlPlay.text=if(playing) "暂停" else "播放"
+ }
+
+ private fun createPlaybackTouchListener():View.OnTouchListener {
+  var downX=0f
+  var downY=0f
+  return View.OnTouchListener { _,event ->
+   when(event.actionMasked) {
+    android.view.MotionEvent.ACTION_DOWN -> {
+     downX=event.x
+     downY=event.y
+     true
+    }
+    android.view.MotionEvent.ACTION_MOVE -> true
+    android.view.MotionEvent.ACTION_UP -> {
+     val dx=event.x-downX
+     val dy=event.y-downY
+     val horizontal=kotlin.math.abs(dx)>dp(72) && kotlin.math.abs(dx)>kotlin.math.abs(dy)*1.25f
+     val moved=kotlin.math.abs(dx)>dp(18) || kotlin.math.abs(dy)>dp(18)
+     if(horizontal) {
+      if(dx<0f) advance() else previous()
+      showVideoControls()
+     } else if(!moved) {
+      showVideoControls()
+     }
+     true
+    }
+    android.view.MotionEvent.ACTION_CANCEL -> true
+    else -> true
+   }
+  }
+ }
+
  private fun showVideoControls() {
-  if(!::videoControls.isInitialized || video.visibility!=View.VISIBLE) return
+  if(!::videoControls.isInitialized ||
+   ((video.visibility!=View.VISIBLE) && (image.visibility!=View.VISIBLE))) return
+  videoControlProgress.visibility=if(video.visibility==View.VISIBLE) View.VISIBLE else View.GONE
+  updatePlaybackControlLabel()
   videoControls.visibility=View.VISIBLE
   handler.removeCallbacks(hideVideoControls)
   handler.postDelayed(hideVideoControls,4000)
@@ -1849,6 +2070,7 @@ class MainActivity: Activity() {
   imagePaused=false
   setPlaybackMode(false)
   setStatus("已返回主菜单",false)
+  focusHomeStart()
  }
 
  private fun countMediaFiles(root:File):CopyStats {
@@ -1937,6 +2159,17 @@ class MainActivity: Activity() {
    android.util.Log.w("UsbPlayer","Unable to read app version",e)
    "未知"
   }
+ }
+
+ private fun toggleMuteFromRemote() {
+  val prefs=getSharedPreferences("player",0)
+  val audio=getSystemService(Context.AUDIO_SERVICE) as AudioManager
+  val maxVolume=audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
+  val volume=prefs.getInt("musicVolume",audio.getStreamVolume(AudioManager.STREAM_MUSIC)).coerceIn(0,maxVolume)
+  val muted=!prefs.getBoolean("muted",false)
+  prefs.edit().putInt("musicVolume",volume).putBoolean("muted",muted).apply()
+  applyAudioSettings(volume,muted)
+  Toast.makeText(this,if(muted) "已静音" else "已取消静音",Toast.LENGTH_SHORT).show()
  }
 
  private fun applyAudioSettings(volume:Int,muted:Boolean) {
@@ -2063,6 +2296,7 @@ class MainActivity: Activity() {
    contentDescription="当前版本 V"+getInstalledVersionName()+"，点击查看更新记录"
    setOnClickListener { showVersionHistory() }
   }
+  installRemoteFocus(versionBadge)
   header.addView(versionBadge,LinearLayout.LayoutParams(dp(116),dp(50)))
   panel.addView(header,LinearLayout.LayoutParams(-1,dp(58)))
 
@@ -2130,6 +2364,7 @@ class MainActivity: Activity() {
     group.addView(button,LinearLayout.LayoutParams(0,dp(46),1f).apply {
      if(index>0) marginStart=dp(8)
     })
+    installRemoteFocus(button)
     button.setOnClickListener { applyChoice(option.second) }
    }
    val selector:(Long)->Unit={value -> applyChoice(value)}
@@ -2174,6 +2409,7 @@ class MainActivity: Activity() {
    isClickable=true
    isFocusable=true
    contentDescription=if(change<0) "减少一分钟" else "增加一分钟"
+   installRemoteFocus(this)
    setOnClickListener {
     customMinutes=(customMinutes+change).coerceIn(1,60)
     updateCustomMinuteDisplay()
@@ -2208,11 +2444,13 @@ class MainActivity: Activity() {
   val volumePercent=if(maxVolume>0) (savedVolume*100/maxVolume).coerceIn(0,100) else 70
   val volumeLabel=textView("$volumePercent%",17f,navy,true).apply { gravity=Gravity.CENTER }
   val volumeSeek=SeekBar(this).apply {
+   isFocusable=true
    max=100
    progress=volumePercent
    progressTintList=android.content.res.ColorStateList.valueOf(Color.rgb(20,112,255))
    thumbTintList=android.content.res.ColorStateList.valueOf(Color.WHITE)
   }
+  installRemoteFocus(volumeSeek)
   volumeSeek.setOnSeekBarChangeListener(object:SeekBar.OnSeekBarChangeListener {
    override fun onStartTrackingTouch(seekBar:SeekBar?) {}
    override fun onStopTrackingTouch(seekBar:SeekBar?) {}
@@ -2221,11 +2459,13 @@ class MainActivity: Activity() {
    }
   })
   val muteSwitch=Switch(this).apply {
+   isFocusable=true
    text="静音"
    textSize=15f
    setTextColor(navy)
    isChecked=savedMuted
   }
+  installRemoteFocus(muteSwitch)
   addSettingRow("音量设置","volume",58) { right ->
    val line=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER_VERTICAL }
    line.addView(SettingsIconView(this,"volume",navy),LinearLayout.LayoutParams(dp(42),dp(46)))
@@ -2238,11 +2478,13 @@ class MainActivity: Activity() {
   }
 
   val bootSwitch=Switch(this).apply {
+   isFocusable=true
    isChecked=bootEnabled
    text=""
    textSize=16f
    setTextColor(navy)
   }
+  installRemoteFocus(bootSwitch)
   addSettingRow("设备启动","power",62) { right ->
    val line=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER_VERTICAL }
    val descriptions=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; gravity=Gravity.CENTER_VERTICAL }
@@ -2264,6 +2506,7 @@ class MainActivity: Activity() {
     background=roundedBackground(primary,14)
     isClickable=true
     isFocusable=true
+    installRemoteFocus(this)
     setOnClickListener { action() }
    }
   }
@@ -2320,6 +2563,8 @@ class MainActivity: Activity() {
   settingsDialog.setContentView(root,FrameLayout.LayoutParams(
    WindowManager.LayoutParams.MATCH_PARENT,WindowManager.LayoutParams.MATCH_PARENT
   ))
+  back.isFocusable=true
+  installRemoteFocus(back)
   back.setOnClickListener { settingsDialog.dismiss() }
 
   settingsDialog.window?.apply {
@@ -2364,6 +2609,9 @@ class MainActivity: Activity() {
   }
   settingsDialog.setOnDismissListener { applyImmersiveMode() }
   settingsDialog.show()
+  settingsDialog.window?.decorView?.post {
+   if(settingsDialog.isShowing) back.requestFocus()
+  }
  }
 
  private fun startCategory(category:String) {
@@ -2448,6 +2696,7 @@ class MainActivity: Activity() {
      // Restore V1.170's source-size measurement before starting the SurfaceView.
      (video as? CropVideoView)?.setSourceVideoSize(mp.videoWidth,mp.videoHeight)
      video.start()
+     updatePlaybackControlLabel()
      applyImmersiveMode()
     }
    }
