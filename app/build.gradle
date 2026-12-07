@@ -29,8 +29,8 @@ android {
   applicationId 'com.example.usbmediaplayer'
   minSdk 23
   targetSdk 28
-  versionCode 307
-  versionName '1.307' // Android 9 boot startup and 3-second USB event popups
+  versionCode 308
+  versionName '1.308' // Transparent center area; preserve home layout
  }
  compileOptions {
   sourceCompatibility JavaVersion.VERSION_17
