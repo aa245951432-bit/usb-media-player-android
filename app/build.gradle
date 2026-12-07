@@ -29,8 +29,8 @@ android {
   applicationId 'com.example.usbmediaplayer'
   minSdk 23
   targetSdk 28
-  versionCode 309
-  versionName '1.309' // Device storage and immediate USB event popup
+  versionCode 310
+  versionName '1.310' // USB APK update detection with user confirmation
  }
  compileOptions {
   sourceCompatibility JavaVersion.VERSION_17
