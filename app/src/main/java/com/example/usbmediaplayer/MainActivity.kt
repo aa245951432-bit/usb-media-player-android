@@ -428,6 +428,14 @@ class MainActivity: Activity() {
     if(event.repeatCount==0) showPlaybackSettings()
     return true
    }
+   if(!playback && (
+    key==android.view.KeyEvent.KEYCODE_DPAD_LEFT ||
+    key==android.view.KeyEvent.KEYCODE_DPAD_RIGHT ||
+    key==android.view.KeyEvent.KEYCODE_DPAD_UP ||
+    key==android.view.KeyEvent.KEYCODE_DPAD_DOWN
+   )) {
+    if(handleHomeDirectionalKey(key)) return true
+   }
    if(playback) {
     when(key) {
      android.view.KeyEvent.KEYCODE_DPAD_LEFT -> {
@@ -684,13 +692,20 @@ class MainActivity: Activity() {
  private fun installRemoteFocus(view:View) {
   if(!view.isFocusable) return
   val focusOutline=GradientDrawable().apply {
-   setColor(Color.TRANSPARENT)
-   cornerRadius=dp(12).toFloat()
-   setStroke(dp(3),Color.rgb(0,205,255))
+   setColor(Color.argb(28,0,220,255))
+   cornerRadius=dp(20).toFloat()
+   setStroke(dp(4),Color.rgb(0,225,255))
   }
   view.setOnFocusChangeListener { target,hasFocus ->
    target.foreground=if(hasFocus) focusOutline else null
-   target.elevation=dp(if(hasFocus) 9 else 3).toFloat()
+   target.animate().cancel()
+   target.animate()
+    .scaleX(if(hasFocus) 1.035f else 1f)
+    .scaleY(if(hasFocus) 1.035f else 1f)
+    .setDuration(140L)
+    .start()
+   target.elevation=dp(if(hasFocus) 12 else 5).toFloat()
+   target.alpha=if(hasFocus) 1f else 0.96f
   }
  }
  private fun focusHomeStart() {
@@ -700,6 +715,44 @@ class MainActivity: Activity() {
     categoryButtons.getChildAt(0).requestFocus()
    }
   }
+ }
+ private fun handleHomeDirectionalKey(key:Int):Boolean {
+  if(!::categoryButtons.isInitialized || !::buttons.isInitialized) return false
+  val focused=currentFocus
+  val topIndex=(0 until categoryButtons.childCount).firstOrNull {
+   categoryButtons.getChildAt(it)===focused
+  }
+  val bottomIndex=(0 until buttons.childCount).firstOrNull {
+   buttons.getChildAt(it)===focused
+  }
+  if(topIndex==null && bottomIndex==null) return false
+  var row=if(topIndex!=null) 0 else 1
+  var column=topIndex ?: bottomIndex ?: 0
+  when(key) {
+   android.view.KeyEvent.KEYCODE_DPAD_LEFT -> {
+    column=(column-1).coerceAtLeast(0)
+   }
+   android.view.KeyEvent.KEYCODE_DPAD_RIGHT -> {
+    val last=if(row==0) categoryButtons.childCount-1 else buttons.childCount-1
+    column=(column+1).coerceAtMost(last)
+   }
+   android.view.KeyEvent.KEYCODE_DPAD_UP -> {
+    if(row==1) {
+     row=0
+     column=if(column==0) 0 else 2
+    }
+   }
+   android.view.KeyEvent.KEYCODE_DPAD_DOWN -> {
+    if(row==0) {
+     row=1
+     column=if(column==0) 0 else 1
+    }
+   }
+   else -> return false
+  }
+  val target=if(row==0) categoryButtons.getChildAt(column) else buttons.getChildAt(column)
+  target?.requestFocus()
+  return true
  }
  private fun rounded(color:Int, radius:Int=12):GradientDrawable=GradientDrawable().apply {
   setColor(color); cornerRadius=dp(radius).toFloat()
