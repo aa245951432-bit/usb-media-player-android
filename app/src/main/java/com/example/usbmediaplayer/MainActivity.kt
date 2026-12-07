@@ -745,7 +745,7 @@ class MainActivity: Activity() {
    android.view.KeyEvent.KEYCODE_DPAD_DOWN -> {
     if(row==0) {
      row=1
-     column=if(column==0) 0 else 1
+     column=if(column<=1) 0 else 1
     }
    }
    else -> return false
