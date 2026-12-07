@@ -29,8 +29,8 @@ android {
   applicationId 'com.example.usbmediaplayer'
   minSdk 23
   targetSdk 28
-  versionCode 304
-  versionName '1.304' // Immediate USB mount handling without countdown
+  versionCode 305
+  versionName '1.305' // Show removable storage capacity and free space
  }
  compileOptions {
   sourceCompatibility JavaVersion.VERSION_17
