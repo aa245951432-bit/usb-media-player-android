@@ -8,6 +8,7 @@ permissions:
 jobs:
   build-apk:
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - name: Restore stable Android debug signing key
@@ -40,10 +41,18 @@ jobs:
           api-level: 23
           arch: x86_64
           target: default
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none -skin 1280x800
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
+          emulator-boot-timeout: 600
           disable-animations: true
           script: |
+            set -euxo pipefail
             mkdir -p artifacts
+            adb wait-for-device
+            for i in $(seq 1 90); do
+              if [ "$(adb shell getprop sys.boot_completed | tr -d '\\r')" = "1" ]; then break; fi
+              sleep 2
+            done
+            test "$(adb shell getprop sys.boot_completed | tr -d '\\r')" = "1"
             adb shell wm size 1280x800
             adb shell wm density 160
             adb install app/build/outputs/apk/debug/app-debug.apk
@@ -51,10 +60,10 @@ jobs:
             adb shell pm grant com.example.usbmediaplayer android.permission.WRITE_EXTERNAL_STORAGE
             adb shell am start -n com.example.usbmediaplayer/.MainActivity
             sleep 15
-            adb shell screencap -p /sdcard/home-1280x800.png
-            adb pull /sdcard/home-1280x800.png artifacts/home-1280x800.png
+            adb exec-out screencap -p > artifacts/home-1280x800.png
             adb shell uiautomator dump /sdcard/window.xml
             adb pull /sdcard/window.xml artifacts/window.xml
+            adb logcat -d -t 3000 > artifacts/logcat.txt
       - name: Upload APK and Android 6 UI preview
         if: always() && github.ref == 'refs/heads/ui-preview/v1.307'
         uses: actions/upload-artifact@v4
