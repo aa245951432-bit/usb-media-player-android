@@ -1345,7 +1345,7 @@ class MainActivity: Activity() {
     bottomMargin=dp(5)
    })
   }
-  scroll.addView(rows,ScrollView.LayoutParams(-1,-2))
+  scroll.addView(rows)
   panel.addView(scroll,LinearLayout.LayoutParams(-1,0,1f))
   panel.addView(TextView(this).apply {
    text="选择视频或图片后立即切换播放"
@@ -1462,7 +1462,8 @@ class MainActivity: Activity() {
   panel.addView(header,LinearLayout.LayoutParams(-1,dp(62)))
 
   val screenWidthDp=(resources.displayMetrics.widthPixels/resources.displayMetrics.density).toInt()
-  val cellWidth=((screenWidthDp-96)/4).coerceIn(150,250)
+  val columns=if(screenWidthDp>=760) 4 else 3
+  val cellWidth=((screenWidthDp-136)/columns).coerceIn(150,250)
   val thumbHeight=(cellWidth*0.58f).toInt().coerceAtLeast(88)
   val cellHeight=thumbHeight+54
   val scroll=ScrollView(this).apply {
@@ -1470,7 +1471,7 @@ class MainActivity: Activity() {
    isVerticalScrollBarEnabled=false
   }
   val grid=GridLayout(this).apply {
-   columnCount=4
+   columnCount=columns
    setPadding(dp(5),dp(7),dp(5),dp(7))
   }
   for((i,file) in pics.withIndex()) {
@@ -1517,7 +1518,7 @@ class MainActivity: Activity() {
     setMargins(dp(5),dp(5),dp(5),dp(5))
    })
   }
-  scroll.addView(grid,ScrollView.LayoutParams(-1,-2))
+  scroll.addView(grid)
   panel.addView(scroll,LinearLayout.LayoutParams(-1,0,1f))
 
   panel.addView(TextView(this).apply {
