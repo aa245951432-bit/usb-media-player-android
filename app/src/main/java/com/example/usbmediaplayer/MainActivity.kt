@@ -189,6 +189,10 @@ class MainActivity: Activity() {
  private var lastCopyStats=CopyStats()
  private lateinit var buttons:LinearLayout
  private lateinit var categoryButtons:LinearLayout
+ private val homeActionTiles=mutableListOf<LinearLayout>()
+ private var focusedHomeActionTile:View?=null
+ private var hoveredHomeActionTile:View?=null
+ private var primaryHomeActionTile:View?=null
  private lateinit var statusDot:TextView
  private lateinit var headerPanel:LinearLayout
  private lateinit var statusPanel:LinearLayout
@@ -708,6 +712,25 @@ class MainActivity: Activity() {
    target.alpha=if(hasFocus) 1f else 0.96f
   }
  }
+ private fun refreshHomeActionTileStates() {
+  if(homeActionTiles.isEmpty()) return
+  val active=hoveredHomeActionTile ?: focusedHomeActionTile ?: primaryHomeActionTile
+  homeActionTiles.forEach { tile ->
+   val selected=tile===active
+   tile.background=GradientDrawable(GradientDrawable.Orientation.TL_BR,
+    if(selected) intArrayOf(Color.rgb(45,165,255),Color.rgb(0,83,239))
+    else intArrayOf(Color.argb(245,245,250,255),Color.argb(225,190,216,255))).apply {
+     cornerRadius=dp(20).toFloat()
+     setStroke(dp(2),if(selected) Color.WHITE else Color.argb(220,255,255,255))
+   }
+   val tint=if(selected) Color.WHITE else Color.rgb(10,35,91)
+   (tile.getChildAt(0) as? android.widget.ImageView)?.imageTintList=
+    android.content.res.ColorStateList.valueOf(tint)
+   (tile.getChildAt(1) as? TextView)?.setTextColor(tint)
+   tile.elevation=dp(if(selected) 8 else 5).toFloat()
+   tile.alpha=if(selected) 1f else 0.98f
+  }
+ }
  private fun focusHomeStart() {
   if(!::categoryButtons.isInitialized) return
   handler.post {
@@ -816,14 +839,26 @@ class MainActivity: Activity() {
   val deep=Color.rgb(9,52,139)
   val white=Color.WHITE
   fun glass(bg:Int,stroke:Int=Color.argb(190,255,255,255),radius:Int=18)=GradientDrawable(GradientDrawable.Orientation.TL_BR,intArrayOf(bg,Color.argb(225,210,231,255))).apply { cornerRadius=dp(radius).toFloat(); setStroke(dp(1),stroke) }
+  homeActionTiles.clear()
+  focusedHomeActionTile=null
+  hoveredHomeActionTile=null
+  primaryHomeActionTile=null
   fun actionTile(title:String,icon:String,primary:Boolean,action:()->Unit):LinearLayout {
    val tile=LinearLayout(this).apply {
-    orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER
-    background=if(primary) GradientDrawable(GradientDrawable.Orientation.TL_BR,intArrayOf(Color.rgb(0,177,255),Color.rgb(20,43,236),Color.rgb(120,0,235))).apply { cornerRadius=dp(20).toFloat(); setStroke(dp(2),Color.rgb(0,225,255)) }
-     else GradientDrawable(GradientDrawable.Orientation.TL_BR,intArrayOf(Color.argb(245,245,250,255),Color.argb(225,190,216,255))).apply { cornerRadius=dp(20).toFloat(); setStroke(dp(2),Color.argb(220,255,255,255)) }
-    setPadding(dp(10),dp(8),dp(10),dp(8)); isClickable=true; isFocusable=true; elevation=dp(5).toFloat()
+    orientation=LinearLayout.HORIZONTAL
+    gravity=Gravity.CENTER
+    background=GradientDrawable(GradientDrawable.Orientation.TL_BR,
+     intArrayOf(Color.argb(245,245,250,255),Color.argb(225,190,216,255))).apply {
+      cornerRadius=dp(20).toFloat()
+      setStroke(dp(2),Color.argb(220,255,255,255))
+     }
+    setPadding(dp(10),dp(8),dp(10),dp(8))
+    isClickable=true
+    isFocusable=true
+    isFocusableInTouchMode=true
+    elevation=dp(5).toFloat()
    }
-   val fg=if(primary) white else Color.rgb(10,35,91)
+   val fg=Color.rgb(10,35,91)
    val iconRes=when(icon) {
     "play" -> R.drawable.ic_play
     "images" -> R.drawable.ic_images
@@ -832,15 +867,41 @@ class MainActivity: Activity() {
     "logout" -> R.drawable.ic_logout
     else -> R.drawable.ic_play
    }
-   tile.addView(android.widget.ImageView(this).apply {
+   val iconView=android.widget.ImageView(this).apply {
     setImageResource(iconRes)
     imageTintList=android.content.res.ColorStateList.valueOf(fg)
     scaleType=android.widget.ImageView.ScaleType.FIT_CENTER
     contentDescription=title
-   },LinearLayout.LayoutParams(dp(30),dp(30)).apply { marginEnd=dp(10) })
-   tile.addView(TextView(this).apply { text=title; textSize=19f; setTextColor(fg); setTypeface(Typeface.DEFAULT,Typeface.BOLD); gravity=Gravity.CENTER_VERTICAL })
-   tile.setOnClickListener { action() }
-   installRemoteFocus(tile)
+   }
+   tile.addView(iconView,LinearLayout.LayoutParams(dp(30),dp(30)).apply { marginEnd=dp(10) })
+   val titleView=TextView(this).apply {
+    text=title
+    textSize=19f
+    setTextColor(fg)
+    setTypeface(Typeface.DEFAULT,Typeface.BOLD)
+    gravity=Gravity.CENTER_VERTICAL
+   }
+   tile.addView(titleView)
+   homeActionTiles.add(tile)
+   if(primary) primaryHomeActionTile=tile
+   tile.setOnFocusChangeListener { target,hasFocus ->
+    if(hasFocus) focusedHomeActionTile=target
+    else if(focusedHomeActionTile===target) focusedHomeActionTile=null
+    refreshHomeActionTileStates()
+   }
+   tile.setOnHoverListener { target,event ->
+    when(event.action) {
+     android.view.MotionEvent.ACTION_HOVER_ENTER -> hoveredHomeActionTile=target
+     android.view.MotionEvent.ACTION_HOVER_EXIT -> if(hoveredHomeActionTile===target) hoveredHomeActionTile=null
+    }
+    refreshHomeActionTileStates()
+    false
+   }
+   tile.setOnClickListener {
+    tile.requestFocus()
+    action()
+   }
+   refreshHomeActionTileStates()
    return tile
   }
   rootPanel=LinearLayout(this).apply {

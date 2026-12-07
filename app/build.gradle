@@ -29,8 +29,8 @@ android {
   applicationId 'com.example.usbmediaplayer'
   minSdk 23
   targetSdk 28
-  versionCode 228
-  versionName '1.228' // Explicit remote focus navigation and UI focus feedback
+  versionCode 303
+  versionName '1.303' // Home button selected state matches reference video
  }
  compileOptions {
   sourceCompatibility JavaVersion.VERSION_17
