@@ -998,19 +998,24 @@ class MainActivity: Activity() {
 
   statusPanel=LinearLayout(this).apply {
    orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER_VERTICAL
-   background=GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,intArrayOf(Color.rgb(5,44,135),Color.rgb(12,77,181))).apply { cornerRadius=dp(17).toFloat(); setStroke(dp(2),Color.argb(210,255,255,255)) }
+   background=GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
+    intArrayOf(Color.argb(242,255,255,255),Color.argb(222,222,239,255))).apply {
+     cornerRadius=dp(17).toFloat()
+     setStroke(dp(1),Color.argb(235,255,255,255))
+    }
+   elevation=dp(4).toFloat()
    setPadding(dp(18),dp(6),dp(18),dp(6))
   }
   statusPanel.addView(android.widget.ImageView(this).apply {
    setImageResource(R.drawable.ic_usb)
-   imageTintList=android.content.res.ColorStateList.valueOf(Color.rgb(205,239,255))
+   imageTintList=android.content.res.ColorStateList.valueOf(Color.rgb(0,105,220))
    scaleType=android.widget.ImageView.ScaleType.FIT_CENTER
   },LinearLayout.LayoutParams(dp(24),dp(24)).apply { marginEnd=dp(9) })
   statusDot=label("●",20f,Color.rgb(0,255,115),true)
   statusPanel.addView(statusDot)
-  info=label("U盘未连接",19f,white,true)
+  info=label("U盘未连接",19f,navy,true)
   statusPanel.addView(info,LinearLayout.LayoutParams(0,-2,1f).apply { marginStart=dp(9) })
-  storageInfoLabel=label("总容量 -- · 可用 --",15f,white,true).apply {
+  storageInfoLabel=label("总容量 -- · 可用 --",15f,navy,true).apply {
    maxLines=1
    ellipsize=android.text.TextUtils.TruncateAt.END
   }
@@ -1019,19 +1024,19 @@ class MainActivity: Activity() {
   val videoCountGroup=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER_VERTICAL }
   videoCountGroup.addView(android.widget.ImageView(this).apply {
    setImageResource(R.drawable.ic_play)
-   imageTintList=android.content.res.ColorStateList.valueOf(white)
+   imageTintList=android.content.res.ColorStateList.valueOf(navy)
    scaleType=android.widget.ImageView.ScaleType.FIT_CENTER
   },LinearLayout.LayoutParams(dp(20),dp(20)).apply { marginEnd=dp(5) })
-  videoCountLabel=label("视频 0 个",17f,white,true)
+  videoCountLabel=label("视频 0 个",17f,navy,true)
   videoCountGroup.addView(videoCountLabel)
   mediaCounts.addView(videoCountGroup,LinearLayout.LayoutParams(-2,-1).apply { marginEnd=dp(22) })
   val imageCountGroup=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER_VERTICAL }
   imageCountGroup.addView(android.widget.ImageView(this).apply {
    setImageResource(R.drawable.ic_images)
-   imageTintList=android.content.res.ColorStateList.valueOf(white)
+   imageTintList=android.content.res.ColorStateList.valueOf(navy)
    scaleType=android.widget.ImageView.ScaleType.FIT_CENTER
   },LinearLayout.LayoutParams(dp(20),dp(20)).apply { marginEnd=dp(5) })
-  imageCountLabel=label("图片 0 张",17f,white,true)
+  imageCountLabel=label("图片 0 张",17f,navy,true)
   imageCountGroup.addView(imageCountLabel)
   mediaCounts.addView(imageCountGroup)
   count=label("",1f,white)
@@ -1100,8 +1105,24 @@ class MainActivity: Activity() {
   stagePanel.addView(video,FrameLayout.LayoutParams(-1,-1))
   stagePanel.addView(image,FrameLayout.LayoutParams(-1,-1))
   stagePanel.addView(idlePanel,FrameLayout.LayoutParams(-1,-1))
-  videoControls=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(dp(18),dp(10),dp(18),dp(10)); background=rounded(Color.argb(220,5,25,75),14); visibility=View.GONE; isClickable=true }
-  videoControlProgress=SeekBar(this).apply { max=1000; isFocusable=false }
+  videoControls=LinearLayout(this).apply {
+   orientation=LinearLayout.VERTICAL
+   setPadding(dp(20),dp(10),dp(20),dp(10))
+   background=GradientDrawable(GradientDrawable.Orientation.TL_BR,
+    intArrayOf(Color.argb(238,255,255,255),Color.argb(218,222,239,255))).apply {
+     cornerRadius=dp(18).toFloat()
+     setStroke(dp(1),Color.argb(245,255,255,255))
+   }
+   elevation=dp(8).toFloat()
+   visibility=View.GONE
+   isClickable=true
+  }
+  videoControlProgress=SeekBar(this).apply {
+   max=1000
+   isFocusable=false
+   progressTintList=android.content.res.ColorStateList.valueOf(Color.rgb(0,112,245))
+   thumbTintList=android.content.res.ColorStateList.valueOf(Color.rgb(255,255,255))
+  }
   videoControlProgress.setOnSeekBarChangeListener(object:SeekBar.OnSeekBarChangeListener {
    override fun onStartTrackingTouch(seekBar:SeekBar?) { draggingProgress=true }
    override fun onStopTrackingTouch(seekBar:SeekBar?) { draggingProgress=false; try { if(video.duration>0) video.seekTo(video.duration*videoControlProgress.progress/1000) } catch (_:Exception) {}; showVideoControls() }
@@ -1111,16 +1132,30 @@ class MainActivity: Activity() {
   val vc=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER }
   fun vbtn(t:String,fn:()->Unit)=Button(this).apply {
    text=t
-   textSize=14f
-   setTextColor(white)
-   setBackgroundColor(Color.TRANSPARENT)
+   textSize=16f
+   isAllCaps=false
+   minWidth=0
+   minimumWidth=0
+   minHeight=0
+   minimumHeight=0
+   setPadding(dp(8),0,dp(8),0)
+   gravity=Gravity.CENTER
+   setTypeface(Typeface.DEFAULT,Typeface.BOLD)
+   val primary=(t=="暂停" || t=="播放")
+   setTextColor(if(primary) Color.WHITE else Color.rgb(16,54,117))
+   background=GradientDrawable(GradientDrawable.Orientation.TL_BR,
+    if(primary) intArrayOf(Color.rgb(0,142,255),Color.rgb(0,78,220))
+    else intArrayOf(Color.argb(240,255,255,255),Color.argb(220,222,239,255))).apply {
+     cornerRadius=dp(13).toFloat()
+     setStroke(dp(1),Color.argb(235,255,255,255))
+    }
    installRemoteFocus(this)
    setOnClickListener { fn(); showVideoControls() }
   }
-  vc.addView(vbtn("上一项"){previous()},LinearLayout.LayoutParams(0,dp(44),1f))
+  vc.addView(vbtn("上一项"){previous()},LinearLayout.LayoutParams(0,dp(46),1f).apply { marginEnd=dp(7) })
   videoControlPlay=vbtn("暂停"){togglePlayback(); updatePlaybackControlLabel()}
-  vc.addView(videoControlPlay,LinearLayout.LayoutParams(0,dp(44),1f))
-  vc.addView(vbtn("下一项"){advance()},LinearLayout.LayoutParams(0,dp(44),1f))
+  vc.addView(videoControlPlay,LinearLayout.LayoutParams(0,dp(46),1f).apply { marginStart=dp(7); marginEnd=dp(7) })
+  vc.addView(vbtn("下一项"){advance()},LinearLayout.LayoutParams(0,dp(46),1f).apply { marginStart=dp(7) })
   videoControls.addView(vc)
   video.setOnTouchListener(createPlaybackTouchListener())
   image.setOnTouchListener(createPlaybackTouchListener())
@@ -1218,42 +1253,170 @@ class MainActivity: Activity() {
   val pics=items.filter { it.extension.toLowerCase(java.util.Locale.ROOT) in setOf("jpg","jpeg","png","bmp","gif","webp") }
   if(pics.isEmpty()) { setStatus("当前没有图片可预览",false); return }
   val request=++thumbnailGeneration
-  val scroll=ScrollView(this)
-  val grid=GridLayout(this).apply { columnCount=3; setPadding(dp(8),dp(8),dp(8),dp(8)) }
   val thumbViews=mutableListOf<ImageView>()
   val loadedBitmaps=mutableListOf<Bitmap>()
-  var dialog:AlertDialog?=null
+  var dialog:Dialog?=null
+
+  val root=FrameLayout(this).apply {
+   setBackgroundColor(Color.TRANSPARENT)
+   clipChildren=false
+   clipToPadding=false
+  }
+  val panel=LinearLayout(this).apply {
+   orientation=LinearLayout.VERTICAL
+   setPadding(dp(16),dp(12),dp(16),dp(12))
+   background=GradientDrawable(GradientDrawable.Orientation.TL_BR,
+    intArrayOf(Color.argb(248,255,255,255),Color.argb(239,226,241,255))).apply {
+     cornerRadius=dp(24).toFloat()
+     setStroke(dp(2),Color.argb(238,255,255,255))
+   }
+   elevation=dp(9).toFloat()
+  }
+  root.addView(panel,FrameLayout.LayoutParams(-1,-1).apply {
+   gravity=Gravity.CENTER
+   setMargins(dp(18),dp(14),dp(18),dp(14))
+  })
+
+  val header=LinearLayout(this).apply {
+   orientation=LinearLayout.HORIZONTAL
+   gravity=Gravity.CENTER_VERTICAL
+   setPadding(dp(6),0,dp(4),dp(4))
+  }
+  val titleColumn=LinearLayout(this).apply {
+   orientation=LinearLayout.VERTICAL
+   gravity=Gravity.CENTER_VERTICAL
+  }
+  titleColumn.addView(TextView(this).apply {
+   text="图片浏览"
+   textSize=25f
+   setTextColor(Color.rgb(12,48,112))
+   setTypeface(Typeface.DEFAULT,Typeface.BOLD)
+  })
+  titleColumn.addView(TextView(this).apply {
+   text="共 "+pics.size+" 张图片 · 选择缩略图即可开始播放"
+   textSize=13f
+   setTextColor(Color.rgb(75,107,157))
+  })
+  header.addView(titleColumn,LinearLayout.LayoutParams(0,-1,1f))
+  val close=TextView(this).apply {
+   text="×"
+   textSize=30f
+   setTextColor(Color.rgb(12,48,112))
+   setTypeface(Typeface.DEFAULT,Typeface.BOLD)
+   gravity=Gravity.CENTER
+   background=GradientDrawable(GradientDrawable.Orientation.TL_BR,
+    intArrayOf(Color.argb(235,255,255,255),Color.argb(215,220,238,255))).apply {
+     cornerRadius=dp(14).toFloat()
+     setStroke(dp(1),Color.WHITE)
+   }
+   isClickable=true
+   isFocusable=true
+   contentDescription="关闭图片浏览"
+   installRemoteFocus(this)
+  }
+  header.addView(close,LinearLayout.LayoutParams(dp(54),dp(48)))
+  panel.addView(header,LinearLayout.LayoutParams(-1,dp(62)))
+
+  val screenWidthDp=(resources.displayMetrics.widthPixels/resources.displayMetrics.density).toInt()
+  val cellWidth=((screenWidthDp-96)/4).coerceIn(150,250)
+  val thumbHeight=(cellWidth*0.58f).toInt().coerceAtLeast(88)
+  val cellHeight=thumbHeight+54
+  val scroll=ScrollView(this).apply {
+   isFillViewport=false
+   isVerticalScrollBarEnabled=false
+  }
+  val grid=GridLayout(this).apply {
+   columnCount=4
+   setPadding(dp(5),dp(7),dp(5),dp(7))
+  }
   for((i,file) in pics.withIndex()) {
-   val cell=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; gravity=Gravity.CENTER; setPadding(dp(5),dp(5),dp(5),dp(5)); background=rounded(Color.rgb(232,242,255),8) }
+   val cell=LinearLayout(this).apply {
+    orientation=LinearLayout.VERTICAL
+    gravity=Gravity.CENTER
+    setPadding(dp(7),dp(7),dp(7),dp(6))
+    background=GradientDrawable(GradientDrawable.Orientation.TL_BR,
+     intArrayOf(Color.argb(244,255,255,255),Color.argb(222,228,242,255))).apply {
+      cornerRadius=dp(15).toFloat()
+      setStroke(dp(1),Color.argb(225,255,255,255))
+     }
+    isClickable=true
+    isFocusable=true
+    elevation=dp(3).toFloat()
+   }
    val thumb=ImageView(this).apply {
     scaleType=ImageView.ScaleType.CENTER_CROP
-    setBackgroundColor(Color.rgb(215,228,247))
+    setBackgroundColor(Color.rgb(226,239,252))
+    contentDescription=file.name
    }
    thumbViews.add(thumb)
-   cell.addView(thumb,LinearLayout.LayoutParams(dp(112),dp(76)))
-   cell.addView(TextView(this).apply { text=file.name; textSize=10f; setTextColor(Color.rgb(20,45,80)); maxLines=2; gravity=Gravity.CENTER })
+   cell.addView(thumb,LinearLayout.LayoutParams(dp(cellWidth-14),dp(thumbHeight)))
+   cell.addView(TextView(this).apply {
+    text=file.name
+    textSize=13f
+    setTextColor(Color.rgb(20,52,108))
+    maxLines=2
+    ellipsize=android.text.TextUtils.TruncateAt.END
+    gravity=Gravity.CENTER
+    setTypeface(Typeface.DEFAULT,Typeface.BOLD)
+   },LinearLayout.LayoutParams(dp(cellWidth-12),dp(44)))
+   installRemoteFocus(cell)
    cell.setOnClickListener {
     dialog?.dismiss()
-    activeItems.clear(); activeItems.addAll(pics); index=i
+    activeItems.clear()
+    activeItems.addAll(pics)
+    index=i
     play()
    }
-   grid.addView(cell,GridLayout.LayoutParams().apply { width=dp(122); height=dp(112); setMargins(dp(3),dp(3),dp(3),dp(3)) })
+   grid.addView(cell,GridLayout.LayoutParams().apply {
+    width=dp(cellWidth)
+    height=dp(cellHeight)
+    setMargins(dp(5),dp(5),dp(5),dp(5))
+   })
   }
-  scroll.addView(grid)
-  dialog=AlertDialog.Builder(this).setTitle("图片缩略图（"+pics.size+"）").setView(scroll).setNegativeButton("关闭",null).create()
+  scroll.addView(grid,ScrollView.LayoutParams(-1,-2))
+  panel.addView(scroll,LinearLayout.LayoutParams(-1,0,1f))
+
+  panel.addView(TextView(this).apply {
+   text="点击任意图片开始全屏播放"
+   textSize=13f
+   setTextColor(Color.rgb(67,99,151))
+   gravity=Gravity.CENTER
+   setPadding(0,dp(7),0,0)
+  },LinearLayout.LayoutParams(-1,dp(28)))
+
+  dialog=Dialog(this,android.R.style.Theme_Translucent_NoTitleBar_Fullscreen)
+  dialog?.setContentView(root,FrameLayout.LayoutParams(-1,-1))
   dialog?.setOnDismissListener {
    thumbnailGeneration++
    thumbViews.forEach { it.setImageDrawable(null) }
    loadedBitmaps.forEach { if(!it.isRecycled) try { it.recycle() } catch(_:Exception) {} }
    loadedBitmaps.clear()
   }
+  close.setOnClickListener { dialog?.dismiss() }
+  dialog?.window?.apply {
+   setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+   addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN or
+    WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+    WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+   setDimAmount(0.14f)
+   setGravity(Gravity.CENTER)
+  }
   dialog?.show()
+  dialog?.window?.setLayout(
+   (resources.displayMetrics.widthPixels-dp(36)).coerceAtMost(dp(1160)),
+   (resources.displayMetrics.heightPixels-dp(28)).coerceAtMost(dp(720))
+  )
+  dialog?.window?.decorView?.systemUiVisibility=
+   View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
+   View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+  dialog?.window?.decorView?.post { if(dialog?.isShowing==true) close.requestFocus() }
+
   for((i,file) in pics.withIndex()) {
    val thumb=thumbViews[i]
    try {
     thumbnailWorker.execute {
      if(request!=thumbnailGeneration || Thread.currentThread().isInterrupted) return@execute
-     val bitmap=try { decodeThumbnail(file,dp(224),dp(152)) } catch(e:OutOfMemoryError) {
+     val bitmap=try { decodeThumbnail(file,dp(cellWidth-20),dp(thumbHeight)) } catch(e:OutOfMemoryError) {
       android.util.Log.w("UsbPlayer","Thumbnail decode skipped after memory pressure: "+file.name,e)
       null
      } catch(e:Exception) {
@@ -2274,10 +2437,14 @@ class MainActivity: Activity() {
    categoryButtons.visibility=View.VISIBLE
    rootPanel.setPadding(dp(12),dp(10),dp(12),dp(10))
    // Returning to the menu must not paint a dark fill over the wallpaper.
-   stagePanel.setBackgroundColor(Color.TRANSPARENT)
+   stagePanel.background=GradientDrawable(GradientDrawable.Orientation.TL_BR,
+    intArrayOf(Color.argb(198,247,252,255),Color.argb(155,218,240,255))).apply {
+     cornerRadius=dp(24).toFloat()
+     setStroke(dp(1),Color.argb(235,255,255,255))
+    }
    stagePanel.foreground=GradientDrawable().apply {
     setColor(Color.TRANSPARENT)
-    cornerRadius=dp(22).toFloat()
+    cornerRadius=dp(24).toFloat()
     setStroke(dp(2),Color.argb(235,255,255,255))
    }
    stagePanel.clipToOutline=false
@@ -2469,20 +2636,20 @@ class MainActivity: Activity() {
   val bootSupported=android.os.Build.VERSION.SDK_INT>=android.os.Build.VERSION_CODES.P
   val bootEnabled=bootSupported && prefs.getBoolean("bootAutoStart",true)
 
-  val navy=Color.rgb(18,48,105)
-  val mutedNavy=Color.rgb(74,101,151)
+  val navy=Color.rgb(12,48,112)
+  val mutedNavy=Color.rgb(70,101,151)
   fun roundedBackground(selected:Boolean, radius:Int=12):GradientDrawable {
    return GradientDrawable(GradientDrawable.Orientation.TL_BR,
-    if(selected) intArrayOf(Color.rgb(45,165,255),Color.rgb(0,83,239))
-    else intArrayOf(Color.rgb(250,253,255),Color.rgb(192,216,255))).apply {
+    if(selected) intArrayOf(Color.rgb(0,142,255),Color.rgb(0,78,220))
+    else intArrayOf(Color.argb(242,255,255,255),Color.argb(222,222,239,255))).apply {
      cornerRadius=dp(radius).toFloat()
-     setStroke(dp(1),if(selected) Color.rgb(255,255,255) else Color.rgb(220,235,255))
+     setStroke(dp(1),if(selected) Color.WHITE else Color.argb(230,255,255,255))
    }
   }
   fun glassCard():GradientDrawable=GradientDrawable(GradientDrawable.Orientation.TL_BR,
-   intArrayOf(Color.argb(224,242,248,255),Color.argb(196,201,222,255))).apply {
+   intArrayOf(Color.argb(240,255,255,255),Color.argb(216,225,239,255))).apply {
    cornerRadius=dp(15).toFloat()
-   setStroke(dp(1),Color.argb(210,255,255,255))
+   setStroke(dp(1),Color.argb(235,255,255,255))
   }
   fun textView(text:String,size:Float,color:Int,bold:Boolean=false):TextView=TextView(this).apply {
    this.text=text
@@ -2501,9 +2668,9 @@ class MainActivity: Activity() {
    orientation=LinearLayout.VERTICAL
    setPadding(dp(16),dp(12),dp(16),dp(12))
    background=GradientDrawable(GradientDrawable.Orientation.TL_BR,
-    intArrayOf(Color.argb(239,235,246,255),Color.argb(226,204,225,250))).apply {
+    intArrayOf(Color.argb(249,255,255,255),Color.argb(235,226,241,255))).apply {
      cornerRadius=dp(24).toFloat()
-     setStroke(dp(2),Color.argb(235,255,255,255))
+     setStroke(dp(2),Color.argb(245,255,255,255))
    }
    elevation=dp(8).toFloat()
   }
@@ -2523,8 +2690,13 @@ class MainActivity: Activity() {
    isClickable=true
   }
   header.addView(back,LinearLayout.LayoutParams(dp(58),dp(50)))
-  val heading=textView("播放设置",29f,navy,true).apply { gravity=Gravity.CENTER }
-  header.addView(heading,LinearLayout.LayoutParams(0,dp(48),1f))
+  val headingColumn=LinearLayout(this).apply {
+   orientation=LinearLayout.VERTICAL
+   gravity=Gravity.CENTER
+  }
+  headingColumn.addView(textView("播放设置",27f,navy,true).apply { gravity=Gravity.CENTER })
+  headingColumn.addView(textView("播放模式 · 图片显示 · 音量与设备启动",12f,mutedNavy).apply { gravity=Gravity.CENTER })
+  header.addView(headingColumn,LinearLayout.LayoutParams(0,dp(50),1f))
   val versionBadge=textView("V"+getInstalledVersionName(),16f,navy,true).apply {
    gravity=Gravity.CENTER
    background=roundedBackground(false,12)
@@ -2684,7 +2856,7 @@ class MainActivity: Activity() {
    isFocusable=true
    max=100
    progress=volumePercent
-   progressTintList=android.content.res.ColorStateList.valueOf(Color.rgb(20,112,255))
+   progressTintList=android.content.res.ColorStateList.valueOf(Color.rgb(0,112,245))
    thumbTintList=android.content.res.ColorStateList.valueOf(Color.WHITE)
   }
   installRemoteFocus(volumeSeek)
