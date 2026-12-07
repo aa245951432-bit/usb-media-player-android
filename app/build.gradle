@@ -29,8 +29,8 @@ android {
   applicationId 'com.example.usbmediaplayer'
   minSdk 23
   targetSdk 28
-  versionCode 225
-  versionName '1.225' // Stabilize exit flow and single Activity teardown
+  versionCode 226
+  versionName '1.226' // Exit, large-image and USB copy stability improvements
  }
  compileOptions {
   sourceCompatibility JavaVersion.VERSION_17
