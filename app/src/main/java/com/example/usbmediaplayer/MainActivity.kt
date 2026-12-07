@@ -404,6 +404,7 @@ class MainActivity: Activity() {
   }
 
   if(event.action==android.view.KeyEvent.ACTION_UP) {
+   if(key==android.view.KeyEvent.KEYCODE_CALL) return true
    if(muteKey || centerKey || key==android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE ||
     (key==android.view.KeyEvent.KEYCODE_MENU && !playback)) return true
    if(playback) {
@@ -417,6 +418,8 @@ class MainActivity: Activity() {
   }
 
   if(event.action==android.view.KeyEvent.ACTION_DOWN) {
+   // The R106 table's otherwise-unassigned 0xF5 key falls back to CALL; keep it from opening a dialer.
+   if(key==android.view.KeyEvent.KEYCODE_CALL) return true
    if(muteKey) {
     if(event.repeatCount==0) toggleMuteFromRemote()
     return true
