@@ -944,7 +944,7 @@ class MainActivity: Activity() {
      alpha=255
     }
     android.graphics.drawable.LayerDrawable(arrayOf<android.graphics.drawable.Drawable>(
-     photo,ColorDrawable(Color.argb(28,255,255,255))
+     photo,ColorDrawable(Color.argb(44,245,251,255))
     ))
    } catch(e:Exception) {
     android.util.Log.e("UsbPlayer","Home background image could not be loaded",e)
