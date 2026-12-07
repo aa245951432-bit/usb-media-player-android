@@ -29,8 +29,8 @@ android {
   applicationId 'com.example.usbmediaplayer'
   minSdk 23
   targetSdk 28
-  versionCode 308
-  versionName '1.308' // Transparent center area; preserve home layout
+  versionCode 309
+  versionName '1.309' // Device storage and immediate USB event popup
  }
  compileOptions {
   sourceCompatibility JavaVersion.VERSION_17
