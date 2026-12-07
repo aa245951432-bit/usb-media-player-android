@@ -217,7 +217,6 @@ class MainActivity: Activity() {
  private var index=0
  private var pickerOpen=false
  private var receiverRegistered=false
- private var copying=false
  private var lastUsbPath:String?=null
  private var initialUsbCheckPending=true
  private var pendingUsbRoot:File?=null
