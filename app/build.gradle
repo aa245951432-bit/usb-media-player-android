@@ -29,8 +29,8 @@ android {
   applicationId 'com.example.usbmediaplayer'
   minSdk 23
   targetSdk 28
-  versionCode 227
-  versionName '1.227' // Touch gestures and R106 infrared remote compatibility
+  versionCode 228
+  versionName '1.228' // Explicit remote focus navigation and UI focus feedback
  }
  compileOptions {
   sourceCompatibility JavaVersion.VERSION_17
