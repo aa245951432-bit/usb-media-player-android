@@ -228,38 +228,13 @@ class MainActivity: Activity() {
  private var receiverRegistered=false
  private var lastUsbPath:String?=null
  private var initialUsbCheckPending=true
- private var pendingUsbRoot:File?=null
- private var pendingUsbUri:Uri?=null
- private var usbCountdownSeconds=10
- private val autoCopyCountdown=object:Runnable {
-  override fun run() {
-   val root=pendingUsbRoot
-   val uri=pendingUsbUri
-   if(root==null && uri==null) return
-   if(root!=null && (!root.exists() || !root.isDirectory)) {
-    pendingUsbRoot=null
-    pendingUsbUri=null
-    setStatus("U盘已移除，自动复制已取消",false)
-    return
-   }
-   if(usbCountdownSeconds<=1) {
-    pendingUsbRoot=null
-    pendingUsbUri=null
-    if(root!=null) copyUsbPath(root) else copyUsbNow(uri!!)
-   } else {
-    usbCountdownSeconds--
-    setStatus("已检测到U盘，"+usbCountdownSeconds+"秒后自动覆盖复制…",true)
-    handler.postDelayed(this,1000)
-   }
-  }
- }
  private var usbAttachReceiverRegistered=false
  private var usbAttachDetectionPending=false
  private var usbAttachRetryCount=0
  private val usbAttachRetry=object:Runnable {
   override fun run() {
    if(!usbAttachDetectionPending || isFinishing || isDestroyed) return
-   if(pendingUsbRoot!=null || pendingUsbUri!=null || copying) {
+   if(copying) {
     usbAttachDetectionPending=false
     return
    }
@@ -298,7 +273,7 @@ class MainActivity: Activity() {
      usbAttachRetryCount=0
      handler.removeCallbacks(usbAttachRetry)
      setStatus("检测到USB设备，正在识别U盘…",true)
-     handler.postDelayed(usbAttachRetry,700)
+     handler.postDelayed(usbAttachRetry,250)
     }
     android.hardware.usb.UsbManager.ACTION_USB_DEVICE_DETACHED -> clearUsbConnectionSession()
    }
@@ -312,10 +287,10 @@ class MainActivity: Activity() {
       usbAttachDetectionPending=false
       handler.removeCallbacks(usbAttachRetry)
       setStatus("检测到U盘，正在识别…", true)
-      handler.postDelayed({
+      handler.post {
        try { detectUsbByMountedPathAsync() }
        catch(e:Exception) { android.util.Log.e("UsbPlayer","USB mount detection failed",e); setStatus("U盘检测失败，请点击重新扫描",false) }
-      },800)
+      }
      }
      Intent.ACTION_MEDIA_EJECT, Intent.ACTION_MEDIA_REMOVED -> {
       clearUsbConnectionSession()
@@ -1331,9 +1306,6 @@ class MainActivity: Activity() {
  private fun clearUsbConnectionSession() {
   usbAttachDetectionPending=false
   handler.removeCallbacks(usbAttachRetry)
-  handler.removeCallbacks(autoCopyCountdown)
-  pendingUsbRoot=null
-  pendingUsbUri=null
   lastUsbPath=null
   getSharedPreferences("usb",0).edit().remove("lastCopiedUsbPath").apply()
   if(!copying) setStatus("U盘已移除，等待重新插入",false)
@@ -1429,7 +1401,7 @@ class MainActivity: Activity() {
          getSharedPreferences("usb",0).edit().remove("lastCopiedUsbPath").apply()
         }
        }
-       if(lastUsbPath==null && pendingUsbRoot==null && pendingUsbUri==null) {
+       if(lastUsbPath==null && !copying) {
         if(items.isNotEmpty()) setStatus("已恢复本地资料，等待U盘",false)
         else setStatus("等待插入U盘",false)
        }
@@ -1521,22 +1493,18 @@ class MainActivity: Activity() {
   val mountedPath=try { root.canonicalPath } catch (_:Exception) { root.absolutePath }
   usbAttachDetectionPending=false
   handler.removeCallbacks(usbAttachRetry)
-  handler.removeCallbacks(autoCopyCountdown)
-  pendingUsbUri=null
-  pendingUsbRoot=root
+  if(copying) return
   lastUsbPath=mountedPath
-  usbCountdownSeconds=10
-  setStatus("已检测到U盘，10秒后自动覆盖复制…",true)
-  handler.postDelayed(autoCopyCountdown,1000)
+  android.util.Log.i("UsbPlayer","USB mounted; starting media copy immediately: $mountedPath")
+  setStatus("已检测到U盘，正在立即读取媒体文件…",true)
+  copyUsbPath(root)
  }
 
  private fun scheduleUsbCopy(uri:Uri) {
-  handler.removeCallbacks(autoCopyCountdown)
-  pendingUsbRoot=null
-  pendingUsbUri=uri
-  usbCountdownSeconds=10
-  setStatus("已检测到U盘，10秒后自动覆盖复制…",true)
-  handler.postDelayed(autoCopyCountdown,1000)
+  if(copying) return
+  android.util.Log.i("UsbPlayer","USB tree permission ready; starting media copy immediately: $uri")
+  setStatus("U盘已授权，正在立即读取媒体文件…",true)
+  copyUsbNow(uri)
  }
 
  private fun showCopyProgressDialog() {
@@ -2894,8 +2862,6 @@ class MainActivity: Activity() {
   // Invalidate pending playback callbacks before releasing the player.
   playbackGeneration++
   usbAttachDetectionPending=false
-  pendingUsbRoot=null
-  pendingUsbUri=null
   handler.removeCallbacksAndMessages(null)
   cancelScheduledImageAdvance()
 

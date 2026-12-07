@@ -14,7 +14,8 @@ import java.util.Locale
 class StartupReceiver: BroadcastReceiver() {
  companion object {
   private const val TAG="UsbPlayerBoot"
-  private const val START_DELAY_MS=7000L
+  private const val BOOT_START_DELAY_MS=7000L
+  private const val USB_MOUNT_START_DELAY_MS=250L
 
   private fun record(context:Context,message:String,error:Throwable?=null) {
    if(error==null) Log.i(TAG,message) else Log.e(TAG,message,error)
@@ -60,7 +61,8 @@ class StartupReceiver: BroadcastReceiver() {
   }
   prefs.edit().putLong("startupReceiverLastLaunchAt",now).commit()
 
-  record(context,"Received startup trigger: $action; launch scheduled in ${START_DELAY_MS}ms")
+  val launchDelayMs=if(isUsbMounted) USB_MOUNT_START_DELAY_MS else BOOT_START_DELAY_MS
+  record(context,"Received startup trigger: $action; launch scheduled in ${launchDelayMs}ms")
   val pendingResult=goAsync()
   Handler(Looper.getMainLooper()).postDelayed({
    try {
@@ -75,6 +77,6 @@ class StartupReceiver: BroadcastReceiver() {
    } finally {
     pendingResult.finish()
    }
-  },START_DELAY_MS)
+  },launchDelayMs)
  }
 }

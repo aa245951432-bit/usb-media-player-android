@@ -29,8 +29,8 @@ android {
   applicationId 'com.example.usbmediaplayer'
   minSdk 23
   targetSdk 28
-  versionCode 303
-  versionName '1.303' // Home button selected state matches reference video
+  versionCode 304
+  versionName '1.304' // Immediate USB mount handling without countdown
  }
  compileOptions {
   sourceCompatibility JavaVersion.VERSION_17
