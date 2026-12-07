@@ -606,13 +606,10 @@ class MainActivity: Activity() {
     }
    elevation=dp(10).toFloat()
   }
-
   val heading=LinearLayout(this).apply {
    orientation=LinearLayout.HORIZONTAL
    gravity=Gravity.CENTER_VERTICAL
   }
-  // Draw the power symbol with vector strokes instead of a font glyph.
-  // This avoids the missing-square character seen on some Android 6 fonts.
   val powerIcon=SettingsIconView(this,"power",Color.WHITE).apply {
    contentDescription="退出播放器"
    background=GradientDrawable(GradientDrawable.Orientation.TL_BR,
@@ -622,7 +619,6 @@ class MainActivity: Activity() {
     }
   }
   heading.addView(powerIcon,LinearLayout.LayoutParams(dp(64),dp(64)).apply { marginEnd=dp(18) })
-
   val titleColumn=LinearLayout(this).apply {
    orientation=LinearLayout.VERTICAL
    gravity=Gravity.CENTER_VERTICAL
@@ -642,7 +638,6 @@ class MainActivity: Activity() {
   })
   heading.addView(titleColumn,LinearLayout.LayoutParams(0,-2,1f))
   card.addView(heading,LinearLayout.LayoutParams(-1,dp(70)))
-
   val message=TextView(this).apply {
    text="确定退出播放器吗？"
    textSize=19f
@@ -651,12 +646,10 @@ class MainActivity: Activity() {
    setPadding(dp(8),dp(24),dp(8),dp(22))
   }
   card.addView(message,LinearLayout.LayoutParams(-1,-2))
-
   val divider=View(this).apply {
    setBackgroundColor(Color.argb(95,83,139,197))
   }
   card.addView(divider,LinearLayout.LayoutParams(-1,dp(1)))
-
   val buttons=LinearLayout(this).apply {
    orientation=LinearLayout.HORIZONTAL
    gravity=Gravity.CENTER
@@ -689,9 +682,6 @@ class MainActivity: Activity() {
     if(exitInProgress) return@setOnClickListener
     exitInProgress=true
     isEnabled=false
-    // Let Activity.onDestroy own playback/resource teardown exactly once.
-    // finish() is sufficient because this player has a single Activity;
-    // finishAffinity() is unnecessary and less compatible with vendor ROMs.
     dialog.dismiss()
     finish()
    }
@@ -699,12 +689,10 @@ class MainActivity: Activity() {
   buttons.addView(cancel,LinearLayout.LayoutParams(0,dp(58),1f).apply { marginEnd=dp(10) })
   buttons.addView(confirm,LinearLayout.LayoutParams(0,dp(58),1f).apply { marginStart=dp(10) })
   card.addView(buttons,LinearLayout.LayoutParams(-1,dp(80)))
-
   dialog.setView(card)
   dialog.setOnShowListener {
    dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
    dialog.window?.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
-   // Keep the home wallpaper visible behind the light glass dialog.
    dialog.window?.setDimAmount(0.18f)
    val width=(resources.displayMetrics.widthPixels-dp(64)).coerceAtMost(dp(560))
    dialog.window?.setLayout(width,WindowManager.LayoutParams.WRAP_CONTENT)
