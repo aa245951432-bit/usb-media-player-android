@@ -29,8 +29,8 @@ android {
   applicationId 'com.example.usbmediaplayer'
   minSdk 23
   targetSdk 28
-  versionCode 222
-  versionName '1.222' // Widen centered playback settings panel
+  versionCode 223
+  versionName '1.223' // Fix fullscreen playback settings dialog on real devices
  }
  compileOptions {
   sourceCompatibility JavaVersion.VERSION_17

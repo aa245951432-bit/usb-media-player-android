@@ -306,14 +306,31 @@ class MainActivity: Activity() {
  }
 
  private fun applyImmersiveMode() {
-  // Use the proven Android 6 immersive flags from V1.170.
-  // Avoid layout flags that can offset the video viewport on 1280x800 displays.
+  // Keep the main Activity's established Android 6 fullscreen behavior unchanged.
   window.addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN)
   @Suppress("DEPRECATION")
   window.decorView.systemUiVisibility=(
    View.SYSTEM_UI_FLAG_FULLSCREEN or
    View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
    View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+  )
+ }
+
+ private fun applyDialogImmersiveMode(targetWindow:android.view.Window) {
+  // AlertDialog owns a separate Window; Activity fullscreen flags do not hide
+  // the status/navigation bars for this window on several Android 6 vendor ROMs.
+  targetWindow.addFlags(
+   WindowManager.LayoutParams.FLAG_FULLSCREEN or
+   WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
+  )
+  @Suppress("DEPRECATION")
+  targetWindow.decorView.systemUiVisibility=(
+   View.SYSTEM_UI_FLAG_FULLSCREEN or
+   View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
+   View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or
+   View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
+   View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or
+   View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
   )
  }
 
@@ -1895,11 +1912,36 @@ class MainActivity: Activity() {
   dialog=settingsDialog
   back.setOnClickListener { settingsDialog.dismiss() }
   settingsDialog.setOnShowListener {
-   dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
-   dialog.window?.setLayout(WindowManager.LayoutParams.MATCH_PARENT,WindowManager.LayoutParams.MATCH_PARENT)
-   dialog.window?.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
-   dialog.window?.setDimAmount(0.10f)
+   val settingsWindow=settingsDialog.window
+   if(settingsWindow!=null) {
+    settingsWindow.setBackgroundDrawableResource(android.R.color.transparent)
+    settingsWindow.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+    settingsWindow.setDimAmount(0.10f)
+    settingsWindow.setGravity(Gravity.CENTER)
+
+    // Apply fullscreen to the dialog itself, then size it after the system UI
+    // flags have taken effect so its content is measured against the full panel.
+    applyDialogImmersiveMode(settingsWindow)
+    settingsWindow.setLayout(WindowManager.LayoutParams.MATCH_PARENT,WindowManager.LayoutParams.MATCH_PARENT)
+    settingsWindow.decorView.setOnSystemUiVisibilityChangeListener { visibility ->
+     val required=View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+     if((visibility and required)!=required && settingsDialog.isShowing) {
+      settingsWindow.decorView.post {
+       if(settingsDialog.isShowing) applyDialogImmersiveMode(settingsWindow)
+      }
+     }
+    }
+    settingsWindow.decorView.post {
+     if(settingsDialog.isShowing) {
+      applyDialogImmersiveMode(settingsWindow)
+      settingsWindow.setLayout(WindowManager.LayoutParams.MATCH_PARENT,WindowManager.LayoutParams.MATCH_PARENT)
+      root.requestLayout()
+      panel.requestLayout()
+     }
+    }
+   }
   }
+  settingsDialog.setOnDismissListener { applyImmersiveMode() }
   settingsDialog.show()
  }
 
