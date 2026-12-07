@@ -600,26 +600,25 @@ class MainActivity: Activity() {
    gravity=Gravity.CENTER_HORIZONTAL
    setPadding(dp(28),dp(24),dp(28),dp(24))
    background=GradientDrawable(GradientDrawable.Orientation.TL_BR,
-    intArrayOf(Color.rgb(22,57,112),Color.rgb(12,35,78))).apply {
+    intArrayOf(Color.argb(246,250,253,255),Color.argb(238,218,238,255))).apply {
      cornerRadius=dp(24).toFloat()
-     setStroke(dp(2),Color.argb(220,133,205,255))
+     setStroke(dp(2),Color.argb(238,255,255,255))
     }
-   elevation=dp(12).toFloat()
+   elevation=dp(10).toFloat()
   }
 
   val heading=LinearLayout(this).apply {
    orientation=LinearLayout.HORIZONTAL
    gravity=Gravity.CENTER_VERTICAL
   }
-  val powerIcon=TextView(this).apply {
-   text="⏻"
-   textSize=34f
-   setTextColor(Color.WHITE)
-   gravity=Gravity.CENTER
+  // Draw the power symbol with vector strokes instead of a font glyph.
+  // This avoids the missing-square character seen on some Android 6 fonts.
+  val powerIcon=SettingsIconView(this,"power",Color.WHITE).apply {
+   contentDescription="退出播放器"
    background=GradientDrawable(GradientDrawable.Orientation.TL_BR,
-    intArrayOf(Color.rgb(36,177,255),Color.rgb(25,91,218))).apply {
+    intArrayOf(Color.rgb(48,181,255),Color.rgb(16,111,226))).apply {
      shape=GradientDrawable.OVAL
-     setStroke(dp(2),Color.argb(220,202,239,255))
+     setStroke(dp(2),Color.argb(235,255,255,255))
     }
   }
   heading.addView(powerIcon,LinearLayout.LayoutParams(dp(64),dp(64)).apply { marginEnd=dp(18) })
@@ -631,30 +630,30 @@ class MainActivity: Activity() {
   titleColumn.addView(TextView(this).apply {
    text="退出播放器"
    textSize=25f
-   setTextColor(Color.WHITE)
+   setTextColor(Color.rgb(13,48,105))
    setTypeface(Typeface.DEFAULT,Typeface.BOLD)
    includeFontPadding=false
   })
   titleColumn.addView(TextView(this).apply {
    text="U盘多媒体播放器"
    textSize=15f
-   setTextColor(Color.rgb(184,216,250))
+   setTextColor(Color.rgb(70,105,151))
    setPadding(0,dp(7),0,0)
   })
   heading.addView(titleColumn,LinearLayout.LayoutParams(0,-2,1f))
   card.addView(heading,LinearLayout.LayoutParams(-1,dp(70)))
 
   val message=TextView(this).apply {
-   text="确定要退出当前播放器吗？"
+   text="确定退出播放器吗？"
    textSize=19f
-   setTextColor(Color.rgb(239,247,255))
+   setTextColor(Color.rgb(24,59,105))
    gravity=Gravity.CENTER
    setPadding(dp(8),dp(24),dp(8),dp(22))
   }
   card.addView(message,LinearLayout.LayoutParams(-1,-2))
 
   val divider=View(this).apply {
-   setBackgroundColor(Color.argb(105,183,220,255))
+   setBackgroundColor(Color.argb(95,83,139,197))
   }
   card.addView(divider,LinearLayout.LayoutParams(-1,dp(1)))
 
@@ -668,17 +667,18 @@ class MainActivity: Activity() {
     this.text=text
     textSize=19f
     setTypeface(Typeface.DEFAULT,Typeface.BOLD)
-    setTextColor(Color.WHITE)
+    setTextColor(if(primary) Color.WHITE else Color.rgb(17,57,111))
     gravity=Gravity.CENTER
     isClickable=true
     isFocusable=true
     background=GradientDrawable(GradientDrawable.Orientation.TL_BR,
-     if(primary) intArrayOf(Color.rgb(31,155,255),Color.rgb(31,91,218))
-     else intArrayOf(Color.argb(105,122,169,224),Color.argb(85,76,119,184))).apply {
+     if(primary) intArrayOf(Color.rgb(34,158,255),Color.rgb(25,91,218))
+     else intArrayOf(Color.argb(242,255,255,255),Color.argb(225,221,239,255))).apply {
       cornerRadius=dp(14).toFloat()
-      setStroke(dp(1),if(primary) Color.rgb(169,225,255) else Color.argb(210,195,223,255))
+      setStroke(dp(1),if(primary) Color.argb(245,255,255,255) else Color.rgb(166,207,244))
      }
-     installRemoteFocus(this)
+    elevation=dp(3).toFloat()
+    installRemoteFocus(this)
    }
   }
   val cancel=exitActionButton("取消",false).apply {
@@ -704,7 +704,8 @@ class MainActivity: Activity() {
   dialog.setOnShowListener {
    dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
    dialog.window?.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
-   dialog.window?.setDimAmount(0.48f)
+   // Keep the home wallpaper visible behind the light glass dialog.
+   dialog.window?.setDimAmount(0.18f)
    val width=(resources.displayMetrics.widthPixels-dp(64)).coerceAtMost(dp(560))
    dialog.window?.setLayout(width,WindowManager.LayoutParams.WRAP_CONTENT)
   }
