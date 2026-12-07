@@ -1066,12 +1066,12 @@ class MainActivity: Activity() {
    background=ColorDrawable(Color.TRANSPARENT)
    setPadding(dp(14),dp(8),dp(14),dp(8))
   }
-  val extensionIcon=LinearLayout(this).apply {
+  val extensionIcon=LinearLayout(this@MainActivity).apply {
    orientation=LinearLayout.VERTICAL
    gravity=Gravity.CENTER
   }
   repeat(2) {
-   val iconRow=LinearLayout(this).apply {
+   val iconRow=LinearLayout(this@MainActivity).apply {
     orientation=LinearLayout.HORIZONTAL
     gravity=Gravity.CENTER
    }
