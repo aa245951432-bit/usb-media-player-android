@@ -2,6 +2,8 @@ package com.example.usbmediaplayer
 
 import android.app.Activity
 import android.app.AlertDialog
+import android.app.Dialog
+import android.graphics.drawable.ColorDrawable
 import android.Manifest
 import android.content.pm.PackageManager
 import android.content.BroadcastReceiver
@@ -316,9 +318,9 @@ class MainActivity: Activity() {
   )
  }
 
- private fun applyDialogImmersiveMode(targetWindow:android.view.Window) {
-  // AlertDialog owns a separate Window; Activity fullscreen flags do not hide
-  // the status/navigation bars for this window on several Android 6 vendor ROMs.
+ private fun applySettingsDialogImmersiveMode(targetWindow:android.view.Window) {
+  // The settings screen is hosted in a dedicated fullscreen Dialog window.
+  // Apply immersive flags to that window, not only to the Activity underneath.
   targetWindow.addFlags(
    WindowManager.LayoutParams.FLAG_FULLSCREEN or
    WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
@@ -1864,7 +1866,7 @@ class MainActivity: Activity() {
     setOnClickListener { action() }
    }
   }
-  var dialog:AlertDialog?=null
+  var dialog:Dialog?=null
   val saveButton=footerButton("保存设置",true) {
    val durationMs=if(selectedDurationMs==-1L) {
     customMinutes.toLong()*60000L
@@ -1908,33 +1910,51 @@ class MainActivity: Activity() {
   footer.addView(cancelButton,LinearLayout.LayoutParams(0,dp(58),1f).apply { marginStart=dp(9) })
   panel.addView(footer,LinearLayout.LayoutParams(-1,dp(66)))
 
-  val settingsDialog=AlertDialog.Builder(this).setView(root).create()
+  // Do not use AlertDialog.Builder here: its internal alert content panel can
+  // measure a custom view at WRAP_CONTENT height on Android 6 vendor builds,
+  // leaving the home screen visible below the settings panel. A plain Dialog
+  // gives this root view the complete display bounds directly.
+  val settingsDialog=Dialog(this,android.R.style.Theme_Translucent_NoTitleBar_Fullscreen)
   dialog=settingsDialog
+  settingsDialog.setContentView(root,FrameLayout.LayoutParams(
+   WindowManager.LayoutParams.MATCH_PARENT,WindowManager.LayoutParams.MATCH_PARENT
+  ))
   back.setOnClickListener { settingsDialog.dismiss() }
+
+  settingsDialog.window?.apply {
+   setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+   addFlags(
+    WindowManager.LayoutParams.FLAG_FULLSCREEN or
+    WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+    WindowManager.LayoutParams.FLAG_DIM_BEHIND
+   )
+   setDimAmount(0.10f)
+   setGravity(Gravity.CENTER)
+   setLayout(WindowManager.LayoutParams.MATCH_PARENT,WindowManager.LayoutParams.MATCH_PARENT)
+  }
   settingsDialog.setOnShowListener {
    val settingsWindow=settingsDialog.window
    if(settingsWindow!=null) {
-    settingsWindow.setBackgroundDrawableResource(android.R.color.transparent)
-    settingsWindow.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
-    settingsWindow.setDimAmount(0.10f)
+    settingsWindow.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
     settingsWindow.setGravity(Gravity.CENTER)
-
-    // Apply fullscreen to the dialog itself, then size it after the system UI
-    // flags have taken effect so its content is measured against the full panel.
-    applyDialogImmersiveMode(settingsWindow)
+    settingsWindow.setDimAmount(0.10f)
+    applySettingsDialogImmersiveMode(settingsWindow)
     settingsWindow.setLayout(WindowManager.LayoutParams.MATCH_PARENT,WindowManager.LayoutParams.MATCH_PARENT)
     settingsWindow.decorView.setOnSystemUiVisibilityChangeListener { visibility ->
      val required=View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
      if((visibility and required)!=required && settingsDialog.isShowing) {
       settingsWindow.decorView.post {
-       if(settingsDialog.isShowing) applyDialogImmersiveMode(settingsWindow)
+       if(settingsDialog.isShowing) applySettingsDialogImmersiveMode(settingsWindow)
       }
      }
     }
     settingsWindow.decorView.post {
      if(settingsDialog.isShowing) {
-      applyDialogImmersiveMode(settingsWindow)
+      applySettingsDialogImmersiveMode(settingsWindow)
       settingsWindow.setLayout(WindowManager.LayoutParams.MATCH_PARENT,WindowManager.LayoutParams.MATCH_PARENT)
+      root.layoutParams=FrameLayout.LayoutParams(
+       WindowManager.LayoutParams.MATCH_PARENT,WindowManager.LayoutParams.MATCH_PARENT
+      )
       root.requestLayout()
       panel.requestLayout()
      }
