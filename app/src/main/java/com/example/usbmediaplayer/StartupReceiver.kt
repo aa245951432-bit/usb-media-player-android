@@ -59,12 +59,14 @@ class StartupReceiver: BroadcastReceiver() {
   }
 
   val now=System.currentTimeMillis()
-  val lastLaunch=prefs.getLong("startupReceiverLastLaunchAt",0L)
-  if(now-lastLaunch<5000L) {
+  val throttleKey=if(isUsbMounted) "usbMountReceiverLastLaunchAt" else "startupReceiverLastLaunchAt"
+  val throttleWindow=if(isUsbMounted) 1000L else 5000L
+  val lastLaunch=prefs.getLong(throttleKey,0L)
+  if(now-lastLaunch<throttleWindow) {
    record(context,"Duplicate startup trigger suppressed: $action")
    return
   }
-  prefs.edit().putLong("startupReceiverLastLaunchAt",now).commit()
+  prefs.edit().putLong(throttleKey,now).commit()
 
   val launchDelayMs=if(isUsbMounted) USB_MOUNT_START_DELAY_MS else BOOT_START_DELAY_MS
   record(context,"Received startup trigger: $action; launch scheduled in ${launchDelayMs}ms")
@@ -78,7 +80,7 @@ class StartupReceiver: BroadcastReceiver() {
     context.startActivity(launchIntent)
     record(context,"MainActivity startActivity() completed for: $action")
    } catch(t:Throwable) {
-    prefs.edit().remove("startupReceiverLastLaunchAt").commit()
+    prefs.edit().remove(throttleKey).commit()
     record(context,"MainActivity launch failed for: $action",t)
    } finally {
     pendingResult.finish()
