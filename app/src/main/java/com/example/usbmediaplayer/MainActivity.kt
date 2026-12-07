@@ -31,12 +31,14 @@ import android.view.WindowManager
 import android.widget.*
 import android.view.View.MeasureSpec
 import androidx.documentfile.provider.DocumentFile
+import androidx.core.content.FileProvider
 import java.io.File
 import java.io.FileOutputStream
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 
 private data class CopyStats(val videos:Int=0,val images:Int=0) { val total:Int get()=videos+images }
+private data class UsbUpdateCandidate(val apkFile:File,val versionName:String,val versionCode:Long)
 private data class CopyPlan(val totalBytes:Long,val totalFiles:Int,val hasUnknownSizes:Boolean)
 private class CopyProgressState(val plan:CopyPlan,val sessionId:Int) {
  var copiedBytes=0L
@@ -162,6 +164,11 @@ private class SettingsIconView(context:Context,private val kind:String,private v
 
 class MainActivity: Activity() {
  private val picker=42
+ private val usbUpdateSourcePermissionRequest=3101
+ private val usbUpdateInstallRequest=3102
+ private var usbUpdateDialogShowing=false
+ private var pendingUsbUpdateApk:File?=null
+ private var pendingUsbRootAfterUpdate:File?=null
  private val worker=Executors.newSingleThreadExecutor()
  private val detectionWorker=Executors.newSingleThreadExecutor()
  private val imageWorker=Executors.newSingleThreadExecutor()
@@ -1807,6 +1814,7 @@ class MainActivity: Activity() {
     try {
      val root=findMountedUsbRoot()
      val path=if(root==null) null else try { root.canonicalPath } catch (_:Exception) { root.absolutePath }
+     val updateCandidate=if(root!=null) findUsbUpdateCandidate(root) else null
      runOnUiThread {
       detectionBusy.set(false)
       if(isFinishing || isDestroyed || copying) return@runOnUiThread
@@ -1832,7 +1840,9 @@ class MainActivity: Activity() {
       usbAttachDetectionPending=false
       handler.removeCallbacks(usbAttachRetry)
       updateDeviceStorageInfo()
-      if(path!=lastUsbPath) {
+      if(updateCandidate!=null) {
+       showUsbUpdateDialog(updateCandidate,root)
+      } else if(path!=lastUsbPath) {
        scheduleUsbCopy(root)
       }
       // Same path means this USB insertion has already been processed.
@@ -1909,6 +1919,154 @@ class MainActivity: Activity() {
    } catch (_:Exception) {}
   }
   return null
+ }
+
+ private fun findUsbUpdateCandidate(root:File):UsbUpdateCandidate? {
+  val apk=File(root,"USB_PLAYER_UPDATE/USB-Media-Player.apk")
+  if(!apk.isFile || !apk.canRead() || apk.length()<=0L) return null
+  if(apk.length()>200L*1024L*1024L) {
+   android.util.Log.w("UsbPlayer","USB update APK is larger than the 200 MB safety limit")
+   return null
+  }
+  return try {
+   val flags=if(android.os.Build.VERSION.SDK_INT>=28) PackageManager.GET_SIGNING_CERTIFICATES else PackageManager.GET_SIGNATURES
+   val candidate=packageManager.getPackageArchiveInfo(apk.absolutePath,flags) ?: return null
+   if(candidate.packageName!=packageName) {
+    android.util.Log.w("UsbPlayer","USB update package name does not match this player")
+    return null
+   }
+   val installed=packageManager.getPackageInfo(packageName,flags)
+   val candidateCode=if(android.os.Build.VERSION.SDK_INT>=28) candidate.longVersionCode else candidate.versionCode.toLong()
+   val installedCode=if(android.os.Build.VERSION.SDK_INT>=28) installed.longVersionCode else installed.versionCode.toLong()
+   if(candidateCode<=installedCode) return null
+   val candidateSigners=usbUpdateSignerIds(candidate)
+   val installedSigners=usbUpdateSignerIds(installed)
+   if(candidateSigners.isEmpty() || installedSigners.isEmpty() || candidateSigners!=installedSigners) {
+    android.util.Log.w("UsbPlayer","USB update signing certificate does not match the installed player")
+    return null
+   }
+   UsbUpdateCandidate(apk,candidate.versionName ?: "未知",candidateCode)
+  } catch(e:Exception) {
+   android.util.Log.w("UsbPlayer","Unable to inspect USB update APK",e)
+   null
+  }
+ }
+
+ private fun usbUpdateSignerIds(info:android.content.pm.PackageInfo):List<String> {
+  val signatures=if(android.os.Build.VERSION.SDK_INT>=28) {
+   info.signingInfo?.apkContentsSigners?.toList() ?: emptyList()
+  } else {
+   @Suppress("DEPRECATION")
+   info.signatures?.toList() ?: emptyList()
+  }
+  return signatures.map { it.toCharsString() }.sorted()
+ }
+
+ private fun showUsbUpdateDialog(candidate:UsbUpdateCandidate,root:File) {
+  if(usbUpdateDialogShowing || isFinishing || isDestroyed) return
+  usbUpdateDialogShowing=true
+  val message="当前版本：${getInstalledVersionName()}\n发现新版本：V${candidate.versionName}\n\n升级包已通过包名、版本号和签名检查。是否现在升级？"
+  val dialog=AlertDialog.Builder(this)
+   .setTitle("发现播放器新版本")
+   .setMessage(message)
+   .setPositiveButton("确认升级") { _,_ ->
+    usbUpdateDialogShowing=false
+    prepareUsbUpdateInstall(candidate,root)
+   }
+   .setNegativeButton("稍后升级") { _,_ ->
+    usbUpdateDialogShowing=false
+    continueUsbMediaCopy(root)
+   }
+   .setCancelable(false)
+   .create()
+  dialog.show()
+ }
+
+ private fun continueUsbMediaCopy(root:File) {
+  if(isFinishing || isDestroyed || !root.exists()) return
+  val path=try { root.canonicalPath } catch (_:Exception) { root.absolutePath }
+  if(path!=lastUsbPath && !copying) scheduleUsbCopy(root)
+ }
+
+ private fun continueUsbMediaCopyAfterUpdate() {
+  val root=pendingUsbRootAfterUpdate
+  pendingUsbRootAfterUpdate=null
+  pendingUsbUpdateApk=null
+  if(root!=null) continueUsbMediaCopy(root)
+ }
+
+ private fun prepareUsbUpdateInstall(candidate:UsbUpdateCandidate,root:File) {
+  pendingUsbRootAfterUpdate=root
+  setStatus("正在准备播放器升级…",true)
+  worker.execute {
+   try {
+    if(!candidate.apkFile.isFile || !candidate.apkFile.canRead()) error("升级U盘已移除或文件不可读取")
+    val sourceSize=candidate.apkFile.length()
+    if(sourceSize<=0L || sourceSize>200L*1024L*1024L) error("升级文件大小异常")
+    val updateDir=File(cacheDir,"usb_updates")
+    if(!updateDir.exists() && !updateDir.mkdirs()) error("无法创建升级缓存目录")
+    val cached=File(updateDir,"USB-Media-Player.apk")
+    candidate.apkFile.inputStream().use { input ->
+     FileOutputStream(cached).use { output -> input.copyTo(output) }
+    }
+    if(cached.length()!=sourceSize) error("升级文件复制不完整")
+    val verified=findUsbUpdateCandidate(updateDir)
+    if(verified==null || verified.versionCode!=candidate.versionCode) error("升级文件复核失败")
+    runOnUiThread {
+     if(isFinishing || isDestroyed) return@runOnUiThread
+     pendingUsbUpdateApk=cached
+     if(android.os.Build.VERSION.SDK_INT>=26 && !packageManager.canRequestPackageInstalls()) {
+      AlertDialog.Builder(this)
+       .setTitle("需要允许安装应用")
+       .setMessage("安卓系统需要允许本播放器安装来自U盘的更新。请在下一页开启“允许安装未知应用”，然后返回继续。")
+       .setPositiveButton("去开启") { _,_ ->
+        try {
+         val settingsIntent=Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,Uri.parse("package:$packageName"))
+         startActivityForResult(settingsIntent,usbUpdateSourcePermissionRequest)
+        } catch(e:Exception) {
+         android.util.Log.e("UsbPlayer","Unable to open install-source settings",e)
+         Toast.makeText(this,"无法打开安装权限设置",Toast.LENGTH_LONG).show()
+         continueUsbMediaCopyAfterUpdate()
+        }
+       }
+       .setNegativeButton("取消") { _,_ -> continueUsbMediaCopyAfterUpdate() }
+       .setCancelable(false)
+       .show()
+     } else {
+      launchUsbUpdateInstaller(cached)
+     }
+    }
+   } catch(e:Exception) {
+    android.util.Log.e("UsbPlayer","Unable to prepare USB update APK",e)
+    runOnUiThread {
+     if(!isFinishing && !isDestroyed) {
+      Toast.makeText(this,"升级准备失败："+(e.message ?: "未知错误"),Toast.LENGTH_LONG).show()
+      continueUsbMediaCopyAfterUpdate()
+     }
+    }
+   }
+  }
+ }
+
+ private fun launchUsbUpdateInstaller(cached:File) {
+  if(!cached.isFile || !cached.canRead()) {
+   Toast.makeText(this,"升级缓存文件不存在，请重新插入U盘",Toast.LENGTH_LONG).show()
+   continueUsbMediaCopyAfterUpdate()
+   return
+  }
+  try {
+   val uri=FileProvider.getUriForFile(this,"$packageName.fileprovider",cached)
+   val installIntent=Intent(Intent.ACTION_INSTALL_PACKAGE).apply {
+    setData(uri)
+    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    putExtra(Intent.EXTRA_RETURN_RESULT,true)
+   }
+   startActivityForResult(installIntent,usbUpdateInstallRequest)
+  } catch(e:Exception) {
+   android.util.Log.e("UsbPlayer","Unable to launch Android package installer",e)
+   Toast.makeText(this,"无法打开系统安装程序："+(e.message ?: "未知错误"),Toast.LENGTH_LONG).show()
+   continueUsbMediaCopyAfterUpdate()
+  }
  }
 
  private fun scheduleUsbCopy(root:File) {
@@ -2362,6 +2520,33 @@ class MainActivity: Activity() {
  @Deprecated("Compatibility with API 23")
  override fun onActivityResult(r:Int,c:Int,d:Intent?) {
   super.onActivityResult(r,c,d)
+  if(r==usbUpdateSourcePermissionRequest) {
+   val cached=pendingUsbUpdateApk
+   if(android.os.Build.VERSION.SDK_INT>=26 && packageManager.canRequestPackageInstalls() && cached!=null) {
+    launchUsbUpdateInstaller(cached)
+   } else {
+    Toast.makeText(this,"尚未允许安装应用，已取消升级",Toast.LENGTH_LONG).show()
+    continueUsbMediaCopyAfterUpdate()
+   }
+   return
+  }
+  if(r==usbUpdateInstallRequest) {
+   val root=pendingUsbRootAfterUpdate
+   pendingUsbUpdateApk=null
+   pendingUsbRootAfterUpdate=null
+   if(c==RESULT_OK) {
+    Toast.makeText(this,"播放器升级完成",Toast.LENGTH_LONG).show()
+    val launch=packageManager.getLaunchIntentForPackage(packageName)
+    if(launch!=null) {
+     launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+     try { startActivity(launch) } catch(e:Exception) { android.util.Log.w("UsbPlayer","Unable to relaunch after update",e) }
+    }
+   } else {
+    Toast.makeText(this,"升级未完成，可稍后重新升级",Toast.LENGTH_LONG).show()
+    if(root!=null) continueUsbMediaCopy(root)
+   }
+   return
+  }
   if(r==picker) {
    pickerOpen=false
    if(c==RESULT_OK) d?.data?.let { u->
