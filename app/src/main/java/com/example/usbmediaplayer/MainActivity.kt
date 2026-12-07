@@ -1223,14 +1223,158 @@ class MainActivity: Activity() {
  }
  private fun showMediaPlaylist() {
   if(items.isEmpty()) { setStatus("播放列表为空，请先插入U盘",false); return }
-  val names=items.mapIndexed { i,f -> (i+1).toString()+". "+f.name }.toTypedArray()
-  AlertDialog.Builder(this).setTitle("播放列表（"+items.size+"）").setItems(names) { _,which ->
-   val selected=items[which]
-   activeItems.clear()
-   activeItems.addAll(items)
-   index=items.indexOf(selected).coerceAtLeast(0)
-   play()
-  }.setNegativeButton("关闭",null).show()
+  var dialog:Dialog?=null
+  val root=FrameLayout(this).apply { setBackgroundColor(Color.TRANSPARENT) }
+  val panel=LinearLayout(this).apply {
+   orientation=LinearLayout.VERTICAL
+   setPadding(dp(16),dp(12),dp(16),dp(12))
+   background=GradientDrawable(GradientDrawable.Orientation.TL_BR,
+    intArrayOf(Color.argb(248,255,255,255),Color.argb(235,226,241,255))).apply {
+     cornerRadius=dp(24).toFloat()
+     setStroke(dp(2),Color.argb(240,255,255,255))
+    }
+   elevation=dp(9).toFloat()
+  }
+  root.addView(panel,FrameLayout.LayoutParams(-1,-1).apply {
+   gravity=Gravity.CENTER
+   setMargins(dp(18),dp(14),dp(18),dp(14))
+  })
+  val header=LinearLayout(this).apply {
+   orientation=LinearLayout.HORIZONTAL
+   gravity=Gravity.CENTER_VERTICAL
+   setPadding(dp(5),0,dp(4),dp(5))
+  }
+  val titleColumn=LinearLayout(this).apply {
+   orientation=LinearLayout.VERTICAL
+   gravity=Gravity.CENTER_VERTICAL
+  }
+  titleColumn.addView(TextView(this).apply {
+   text="播放列表"
+   textSize=25f
+   setTextColor(Color.rgb(12,48,112))
+   setTypeface(Typeface.DEFAULT,Typeface.BOLD)
+  })
+  titleColumn.addView(TextView(this).apply {
+   text="共 "+items.size+" 项 · 选择条目即可播放"
+   textSize=13f
+   setTextColor(Color.rgb(75,107,157))
+  })
+  header.addView(titleColumn,LinearLayout.LayoutParams(0,-1,1f))
+  val close=TextView(this).apply {
+   text="×"
+   textSize=30f
+   setTextColor(Color.rgb(12,48,112))
+   setTypeface(Typeface.DEFAULT,Typeface.BOLD)
+   gravity=Gravity.CENTER
+   background=GradientDrawable(GradientDrawable.Orientation.TL_BR,
+    intArrayOf(Color.argb(235,255,255,255),Color.argb(215,220,238,255))).apply {
+     cornerRadius=dp(14).toFloat()
+     setStroke(dp(1),Color.WHITE)
+    }
+   isClickable=true
+   isFocusable=true
+   contentDescription="关闭播放列表"
+   installRemoteFocus(this)
+  }
+  header.addView(close,LinearLayout.LayoutParams(dp(54),dp(48)))
+  panel.addView(header,LinearLayout.LayoutParams(-1,dp(62)))
+
+  val scroll=ScrollView(this).apply { isVerticalScrollBarEnabled=false }
+  val rows=LinearLayout(this).apply {
+   orientation=LinearLayout.VERTICAL
+   setPadding(dp(3),dp(5),dp(3),dp(5))
+  }
+  for((i,file) in items.withIndex()) {
+   val isCurrent=activeItems.getOrNull(index)===file
+   val row=LinearLayout(this).apply {
+    orientation=LinearLayout.HORIZONTAL
+    gravity=Gravity.CENTER_VERTICAL
+    setPadding(dp(14),dp(5),dp(14),dp(5))
+    background=GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
+     if(isCurrent) intArrayOf(Color.rgb(0,142,255),Color.rgb(0,78,220))
+     else intArrayOf(Color.argb(242,255,255,255),Color.argb(220,222,239,255))).apply {
+      cornerRadius=dp(14).toFloat()
+      setStroke(dp(1),Color.argb(235,255,255,255))
+     }
+    isClickable=true
+    isFocusable=true
+    elevation=dp(if(isCurrent) 5 else 2).toFloat()
+   }
+   row.addView(TextView(this).apply {
+    text=(i+1).toString().padStart(2,'0')
+    textSize=16f
+    setTypeface(Typeface.DEFAULT,Typeface.BOLD)
+    setTextColor(if(isCurrent) Color.WHITE else Color.rgb(54,94,151))
+    gravity=Gravity.CENTER
+   },LinearLayout.LayoutParams(dp(48),dp(44)))
+   val fileInfo=LinearLayout(this).apply {
+    orientation=LinearLayout.VERTICAL
+    gravity=Gravity.CENTER_VERTICAL
+   }
+   fileInfo.addView(TextView(this).apply {
+    text=file.name
+    textSize=16f
+    setTextColor(if(isCurrent) Color.WHITE else Color.rgb(12,48,112))
+    setTypeface(Typeface.DEFAULT,Typeface.BOLD)
+    maxLines=1
+    ellipsize=android.text.TextUtils.TruncateAt.MIDDLE
+   })
+   val ext=file.extension.toUpperCase(java.util.Locale.ROOT)
+   fileInfo.addView(TextView(this).apply {
+    text=if(ext in setOf("JPG","JPEG","PNG","BMP","GIF","WEBP")) "图片 · $ext" else "视频 · $ext"
+    textSize=12f
+    setTextColor(if(isCurrent) Color.rgb(235,247,255) else Color.rgb(83,112,159))
+   })
+   row.addView(fileInfo,LinearLayout.LayoutParams(0,-1,1f))
+   if(isCurrent) row.addView(TextView(this).apply {
+    text="正在播放"
+    textSize=12f
+    setTextColor(Color.WHITE)
+    setTypeface(Typeface.DEFAULT,Typeface.BOLD)
+    gravity=Gravity.CENTER
+   },LinearLayout.LayoutParams(-2,dp(36)))
+   installRemoteFocus(row)
+   row.setOnClickListener {
+    dialog?.dismiss()
+    activeItems.clear()
+    activeItems.addAll(items)
+    index=i
+    play()
+   }
+   rows.addView(row,LinearLayout.LayoutParams(-1,dp(62)).apply {
+    bottomMargin=dp(5)
+   })
+  }
+  scroll.addView(rows,ScrollView.LayoutParams(-1,-2))
+  panel.addView(scroll,LinearLayout.LayoutParams(-1,0,1f))
+  panel.addView(TextView(this).apply {
+   text="选择视频或图片后立即切换播放"
+   textSize=13f
+   setTextColor(Color.rgb(67,99,151))
+   gravity=Gravity.CENTER
+   setPadding(0,dp(7),0,0)
+  },LinearLayout.LayoutParams(-1,dp(28)))
+
+  dialog=Dialog(this,android.R.style.Theme_Translucent_NoTitleBar_Fullscreen)
+  dialog?.setContentView(root,FrameLayout.LayoutParams(-1,-1))
+  close.setOnClickListener { dialog?.dismiss() }
+  dialog?.window?.apply {
+   setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+   addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN or
+    WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+    WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+   setDimAmount(0.14f)
+   setGravity(Gravity.CENTER)
+  }
+  dialog?.show()
+  dialog?.window?.setLayout(
+   (resources.displayMetrics.widthPixels-dp(36)).coerceAtMost(dp(1080)),
+   (resources.displayMetrics.heightPixels-dp(28)).coerceAtMost(dp(720))
+  )
+  dialog?.window?.decorView?.systemUiVisibility=
+   View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
+   View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+  dialog?.window?.decorView?.post { if(dialog?.isShowing==true) close.requestFocus() }
  }
  private fun decodeThumbnail(file:File,targetWidth:Int,targetHeight:Int):Bitmap? {
   val bounds=BitmapFactory.Options().apply { inJustDecodeBounds=true }
