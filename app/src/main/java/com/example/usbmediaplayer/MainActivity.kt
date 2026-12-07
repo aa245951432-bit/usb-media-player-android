@@ -1045,18 +1045,9 @@ class MainActivity: Activity() {
 
 
   stagePanel=FrameLayout(this).apply {
-   // The home page keeps its transparent framed stage. Playback switches this
-   // view to a dedicated full-screen black surface so no home-layout margins remain.
-   background=GradientDrawable(GradientDrawable.Orientation.TL_BR,
-    intArrayOf(Color.argb(198,247,252,255),Color.argb(155,218,240,255))).apply {
-     cornerRadius=dp(24).toFloat()
-     setStroke(dp(1),Color.argb(235,255,255,255))
-    }
-   foreground=GradientDrawable().apply {
-    setColor(Color.TRANSPARENT)
-    cornerRadius=dp(24).toFloat()
-    setStroke(dp(2),Color.argb(235,255,255,255))
-   }
+   // The unused home center stays fully transparent so the wallpaper shows through.
+   background=ColorDrawable(Color.TRANSPARENT)
+   foreground=null
    minimumHeight=dp(190)
    clipToOutline=false
   }
@@ -1065,43 +1056,14 @@ class MainActivity: Activity() {
    // Match V1.170: keep the original SurfaceView inside the home-page stage.
    visibility=View.GONE
   }
+  // Empty transparent placeholder: keep the home layout spacing without
+  // displaying the planned future-feature icon, title, or explanatory text.
   idlePanel=LinearLayout(this).apply {
    orientation=LinearLayout.VERTICAL
    gravity=Gravity.CENTER
    background=ColorDrawable(Color.TRANSPARENT)
-   setPadding(dp(14),dp(8),dp(14),dp(8))
+   setPadding(0,0,0,0)
   }
-  val extensionIcon=LinearLayout(this@MainActivity).apply {
-   orientation=LinearLayout.VERTICAL
-   gravity=Gravity.CENTER
-  }
-  repeat(2) {
-   val iconRow=LinearLayout(this@MainActivity).apply {
-    orientation=LinearLayout.HORIZONTAL
-    gravity=Gravity.CENTER
-   }
-   repeat(2) {
-    val square=View(this@MainActivity).apply {
-     background=GradientDrawable(GradientDrawable.Orientation.TL_BR,
-      intArrayOf(Color.rgb(62,190,255),Color.rgb(0,103,232))).apply {
-       cornerRadius=dp(7).toFloat()
-       setStroke(dp(1),Color.argb(235,255,255,255))
-      }
-     elevation=dp(3).toFloat()
-    }
-    iconRow.addView(square,LinearLayout.LayoutParams(dp(28),dp(28)).apply {
-     setMargins(dp(4),dp(3),dp(4),dp(3))
-    })
-   }
-   extensionIcon.addView(iconRow)
-  }
-  idlePanel.addView(extensionIcon,LinearLayout.LayoutParams(-2,dp(70)))
-  idlePanel.addView(label("功能扩展区",30f,navy,true).apply {
-   gravity=Gravity.CENTER
-  },LinearLayout.LayoutParams(-1,dp(44)))
-  idlePanel.addView(label("预留空间 · 后续可增加新功能",18f,Color.rgb(39,83,143),true).apply {
-   gravity=Gravity.CENTER
-  },LinearLayout.LayoutParams(-1,dp(34)))
   stagePanel.addView(video,FrameLayout.LayoutParams(-1,-1))
   stagePanel.addView(image,FrameLayout.LayoutParams(-1,-1))
   stagePanel.addView(idlePanel,FrameLayout.LayoutParams(-1,-1))
@@ -2582,16 +2544,9 @@ class MainActivity: Activity() {
    categoryButtons.visibility=View.VISIBLE
    rootPanel.setPadding(dp(12),dp(10),dp(12),dp(10))
    // Returning to the menu must not paint a dark fill over the wallpaper.
-   stagePanel.background=GradientDrawable(GradientDrawable.Orientation.TL_BR,
-    intArrayOf(Color.argb(198,247,252,255),Color.argb(155,218,240,255))).apply {
-     cornerRadius=dp(24).toFloat()
-     setStroke(dp(1),Color.argb(235,255,255,255))
-    }
-   stagePanel.foreground=GradientDrawable().apply {
-    setColor(Color.TRANSPARENT)
-    cornerRadius=dp(24).toFloat()
-    setStroke(dp(2),Color.argb(235,255,255,255))
-   }
+   // Restore the home center as a completely transparent area.
+   stagePanel.background=ColorDrawable(Color.TRANSPARENT)
+   stagePanel.foreground=null
    stagePanel.clipToOutline=false
    val lp=stagePanel.layoutParams as LinearLayout.LayoutParams
    lp.width=LinearLayout.LayoutParams.MATCH_PARENT
