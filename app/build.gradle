@@ -29,8 +29,8 @@ android {
   applicationId 'com.example.usbmediaplayer'
   minSdk 23
   targetSdk 28
-  versionCode 223
-  versionName '1.223' // Fix fullscreen playback settings dialog on real devices
+  versionCode 224
+  versionName '1.224' // Replace settings AlertDialog with direct fullscreen Dialog
  }
  compileOptions {
   sourceCompatibility JavaVersion.VERSION_17
