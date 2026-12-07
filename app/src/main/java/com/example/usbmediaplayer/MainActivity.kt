@@ -208,8 +208,38 @@ class MainActivity: Activity() {
    videoControls.visibility=View.GONE
   }
  }
- private lateinit var usbRemovedOverlay:TextView
- private val hideUsbRemoved=Runnable { if(::usbRemovedOverlay.isInitialized) usbRemovedOverlay.visibility=View.GONE }
+ private lateinit var usbEventOverlay:TextView
+ private val hideUsbEventOverlay=Runnable { if(::usbEventOverlay.isInitialized) usbEventOverlay.visibility=View.GONE }
+ private var pendingUsbEventInserted:Boolean?=null
+ private var usbEventCheckRetries=0
+ private val showUsbEventMessage=object:Runnable {
+  override fun run() {
+   val inserted=pendingUsbEventInserted ?: return
+   // A removal broadcast can precede the actual volume unmount. Wait briefly
+   // for the mount table to settle before showing the removal confirmation.
+   if(!inserted && findMountedUsbRoot()!=null && usbEventCheckRetries<6) {
+    usbEventCheckRetries++
+    handler.postDelayed(this,500L)
+    return
+   }
+   pendingUsbEventInserted=null
+   if(!inserted && findMountedUsbRoot()!=null) return
+   runOnUiThread {
+    if(!isFinishing && !isDestroyed && ::usbEventOverlay.isInitialized) {
+     usbEventOverlay.text=if(inserted) "U盘已插入" else "U盘已拔出"
+     usbEventOverlay.background=GradientDrawable(GradientDrawable.Orientation.TL_BR,
+      if(inserted) intArrayOf(Color.rgb(24,154,112),Color.rgb(0,105,190))
+      else intArrayOf(Color.rgb(72,112,158),Color.rgb(31,65,115))).apply {
+       cornerRadius=dp(22).toFloat()
+       setStroke(dp(2),Color.argb(235,255,255,255))
+      }
+     usbEventOverlay.visibility=View.VISIBLE
+     handler.removeCallbacks(hideUsbEventOverlay)
+     handler.postDelayed(hideUsbEventOverlay,2000L)
+    }
+   }
+  }
+ }
  private lateinit var idlePanel:LinearLayout
  private lateinit var currentMediaLabel:TextView
  private lateinit var mediaDetailLabel:TextView
@@ -276,7 +306,9 @@ class MainActivity: Activity() {
      setStatus("检测到USB设备，正在识别U盘…",true)
      handler.postDelayed(usbAttachRetry,250)
     }
-    android.hardware.usb.UsbManager.ACTION_USB_DEVICE_DETACHED -> clearUsbConnectionSession()
+    android.hardware.usb.UsbManager.ACTION_USB_DEVICE_DETACHED -> {
+     if(lastUsbPath!=null) clearUsbConnectionSession()
+    }
    }
   }
  }
@@ -288,6 +320,7 @@ class MainActivity: Activity() {
       usbAttachDetectionPending=false
       handler.removeCallbacks(usbAttachRetry)
       setStatus("检测到U盘，正在识别…", true)
+      scheduleUsbEventMessage(true)
       handler.post {
        try { detectUsbByMountedPathAsync() }
        catch(e:Exception) { android.util.Log.e("UsbPlayer","USB mount detection failed",e); setStatus("U盘检测失败，请点击重新扫描",false) }
@@ -479,12 +512,30 @@ class MainActivity: Activity() {
   if(isPlaybackVisible()) returnToMainMenu() else showExitConfirmation()
  }
 
+ override fun onNewIntent(intent:Intent) {
+  super.onNewIntent(intent)
+  setIntent(intent)
+  if(intent.getBooleanExtra(StartupReceiver.EXTRA_USB_MOUNTED,false)) scheduleUsbEventMessage(true)
+ }
+
  override fun onCreate(savedInstanceState:Bundle?) {
   super.onCreate(savedInstanceState)
   window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
   applyImmersiveMode()
+  try {
+   // Keep the receiver enabled for USB mount broadcasts; boot startup is gated by
+   // the saved preference and Android 9+ check inside StartupReceiver.
+   packageManager.setComponentEnabledSetting(
+    android.content.ComponentName(this,StartupReceiver::class.java),
+    PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
+    PackageManager.DONT_KILL_APP
+   )
+  } catch(e:Exception) {
+   android.util.Log.w("UsbPlayer","Unable to enable USB/startup receiver",e)
+  }
   lastUsbPath=getSharedPreferences("usb",0).getString("lastCopiedUsbPath",null)
   buildChineseUi()
+  if(intent?.getBooleanExtra(StartupReceiver.EXTRA_USB_MOUNTED,false)==true) scheduleUsbEventMessage(true)
   showStartupSplash()
   applySavedAudioSettings()
   applyImmersiveMode()
@@ -1025,6 +1076,24 @@ class MainActivity: Activity() {
   stagePanel.addView(videoControls,FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM))
   hiddenMenuHotspot=View(this).apply { alpha=0.01f; isClickable=true; contentDescription="返回主菜单"; visibility=View.GONE; setOnClickListener { returnToMainMenu() } }
   stagePanel.addView(hiddenMenuHotspot,FrameLayout.LayoutParams(dp(90),dp(70),Gravity.BOTTOM or Gravity.RIGHT))
+  usbEventOverlay=TextView(this).apply {
+   text="U盘已插入"
+   textSize=27f
+   setTextColor(Color.WHITE)
+   setTypeface(Typeface.DEFAULT,Typeface.BOLD)
+   gravity=Gravity.CENTER
+   includeFontPadding=false
+   setPadding(dp(34),dp(20),dp(34),dp(20))
+   background=GradientDrawable(GradientDrawable.Orientation.TL_BR,
+    intArrayOf(Color.rgb(24,154,112),Color.rgb(0,105,190))).apply {
+     cornerRadius=dp(22).toFloat()
+     setStroke(dp(2),Color.argb(235,255,255,255))
+    }
+   elevation=dp(18).toFloat()
+   visibility=View.GONE
+   isClickable=false
+  }
+  stagePanel.addView(usbEventOverlay,FrameLayout.LayoutParams(-2,-2,Gravity.CENTER))
 
   rootPanel.addView(stagePanel,LinearLayout.LayoutParams(-1,0,1f).apply { bottomMargin=dp(10) })
   categoryButtons=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER; setPadding(0,dp(3),0,dp(5)) }
@@ -1316,18 +1385,16 @@ class MainActivity: Activity() {
   updateStorageInfo(null)
   getSharedPreferences("usb",0).edit().remove("lastCopiedUsbPath").apply()
   if(!copying) setStatus("U盘已移除，等待重新插入",false)
-  showUsbRemovedMessage()
+  scheduleUsbEventMessage(false)
  }
 
- private fun showUsbRemovedMessage() {
-  runOnUiThread {
-   handler.removeCallbacks(hideUsbRemoved)
-   if(::usbRemovedOverlay.isInitialized) {
-    usbRemovedOverlay.text="U盘已拔出"
-    usbRemovedOverlay.visibility=View.VISIBLE
-    handler.postDelayed(hideUsbRemoved,2000)
-   }
-  }
+ private fun scheduleUsbEventMessage(inserted:Boolean) {
+  handler.removeCallbacks(showUsbEventMessage)
+  handler.removeCallbacks(hideUsbEventOverlay)
+  pendingUsbEventInserted=inserted
+  usbEventCheckRetries=0
+  if(::usbEventOverlay.isInitialized) usbEventOverlay.visibility=View.GONE
+  handler.postDelayed(showUsbEventMessage,3000L)
  }
 
  private fun updateMediaCounts(videos:Int,images:Int) {
@@ -1389,6 +1456,7 @@ class MainActivity: Activity() {
    val f=IntentFilter().apply {
     addAction(Intent.ACTION_MEDIA_MOUNTED)
     addAction(Intent.ACTION_MEDIA_EJECT)
+    addAction(Intent.ACTION_MEDIA_REMOVED)
     addAction(Intent.ACTION_MEDIA_UNMOUNTED)
     addDataScheme("file")
    }
@@ -2343,7 +2411,8 @@ class MainActivity: Activity() {
   val currentContentMode=prefs.getInt("mode",0).coerceIn(0,2)
   val currentVideoMode=prefs.getInt("videoPlaybackMode",1).coerceIn(0,2)
   val currentImageDuration=prefs.getLong("imageDurationMs",10000L).coerceIn(1000L,86400000L)
-  val bootEnabled=prefs.getBoolean("bootAutoStart",true)
+  val bootSupported=android.os.Build.VERSION.SDK_INT>=android.os.Build.VERSION_CODES.P
+  val bootEnabled=bootSupported && prefs.getBoolean("bootAutoStart",true)
 
   val navy=Color.rgb(18,48,105)
   val mutedNavy=Color.rgb(74,101,151)
@@ -2592,6 +2661,8 @@ class MainActivity: Activity() {
 
   val bootSwitch=Switch(this).apply {
    isFocusable=true
+   isEnabled=bootSupported
+   alpha=if(bootSupported) 1f else 0.55f
    isChecked=bootEnabled
    text=""
    textSize=16f
@@ -2601,8 +2672,14 @@ class MainActivity: Activity() {
   addSettingRow("设备启动","power",62) { right ->
    val line=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER_VERTICAL }
    val descriptions=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; gravity=Gravity.CENTER_VERTICAL }
-   descriptions.addView(textView("开机自动启动播放器",18f,navy,true))
-   descriptions.addView(textView("设备重启后自动恢复上次播放设置",14f,mutedNavy))
+   descriptions.addView(textView(
+    if(bootSupported) "开机自动启动播放器" else "开机自动启动仅支持 Android 9 及以上",
+    18f,navy,true
+   ))
+   descriptions.addView(textView(
+    if(bootSupported) "设备重启后自动恢复上次播放设置" else "Android 6 继续支持播放，但不启用开机自动启动",
+    14f,mutedNavy
+   ))
    line.addView(descriptions,LinearLayout.LayoutParams(0,-1,1f))
    line.addView(bootSwitch,LinearLayout.LayoutParams(dp(78),dp(46)))
    right.addView(line,LinearLayout.LayoutParams(-1,dp(44)))
@@ -2630,7 +2707,7 @@ class MainActivity: Activity() {
    } else selectedDurationMs
    val volume=(volumeSeek.progress*maxVolume/100f).toInt().coerceIn(0,maxVolume)
    val muted=muteSwitch.isChecked
-   val autoStart=bootSwitch.isChecked
+   val autoStart=bootSupported && bootSwitch.isChecked
    prefs.edit().putInt("mode",selectedContentMode.toInt())
     .putInt("videoPlaybackMode",selectedVideoMode.toInt())
     .putLong("imageDurationMs",durationMs)
@@ -2641,7 +2718,7 @@ class MainActivity: Activity() {
    try {
     val component=android.content.ComponentName(this,StartupReceiver::class.java)
     packageManager.setComponentEnabledSetting(component,
-     if(autoStart) PackageManager.COMPONENT_ENABLED_STATE_ENABLED else PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+     PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
      PackageManager.DONT_KILL_APP)
    } catch(e:Exception) {
     android.util.Log.e("UsbPlayer","Unable to update startup setting",e)
@@ -2658,7 +2735,7 @@ class MainActivity: Activity() {
    durationChoices.second(10000L)
    volumeSeek.progress=70
    muteSwitch.isChecked=false
-   bootSwitch.isChecked=true
+   bootSwitch.isChecked=bootSupported
    Toast.makeText(this,"已恢复默认值，点击保存设置生效",Toast.LENGTH_SHORT).show()
   }
   val cancelButton=footerButton("取消",false) { dialog?.dismiss() }

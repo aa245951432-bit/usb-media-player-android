@@ -14,6 +14,7 @@ import java.util.Locale
 class StartupReceiver: BroadcastReceiver() {
  companion object {
   private const val TAG="UsbPlayerBoot"
+  const val EXTRA_USB_MOUNTED="usb_mount_event"
   private const val BOOT_START_DELAY_MS=7000L
   private const val USB_MOUNT_START_DELAY_MS=250L
 
@@ -46,6 +47,10 @@ class StartupReceiver: BroadcastReceiver() {
    record(context,"Ignored broadcast: $action")
    return
   }
+  if(isBoot && android.os.Build.VERSION.SDK_INT<android.os.Build.VERSION_CODES.P) {
+   record(context,"Boot auto-start is not enabled for Android versions below Android 9")
+   return
+  }
 
   val prefs=context.getSharedPreferences("player",Context.MODE_PRIVATE)
   if(isBoot && !prefs.getBoolean("bootAutoStart",true)) {
@@ -68,6 +73,7 @@ class StartupReceiver: BroadcastReceiver() {
    try {
     val launchIntent=Intent(context,MainActivity::class.java).apply {
      addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+     putExtra(EXTRA_USB_MOUNTED,isUsbMounted)
     }
     context.startActivity(launchIntent)
     record(context,"MainActivity startActivity() completed for: $action")

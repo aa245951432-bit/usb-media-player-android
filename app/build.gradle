@@ -29,8 +29,8 @@ android {
   applicationId 'com.example.usbmediaplayer'
   minSdk 23
   targetSdk 28
-  versionCode 305
-  versionName '1.305' // Show removable storage capacity and free space
+  versionCode 306
+  versionName '1.306' // Android 9 boot startup and 3-second USB event popups
  }
  compileOptions {
   sourceCompatibility JavaVersion.VERSION_17
