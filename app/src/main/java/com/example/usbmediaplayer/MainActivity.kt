@@ -453,7 +453,6 @@ class MainActivity: Activity() {
      android.view.KeyEvent.KEYCODE_ENTER,
      android.view.KeyEvent.KEYCODE_NUMPAD_ENTER,
      android.view.KeyEvent.KEYCODE_BUTTON_A,
-     232,
      android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> {
       if(event.repeatCount==0) { togglePlayback(); showVideoControls() }
       return true
@@ -644,6 +643,7 @@ class MainActivity: Activity() {
       cornerRadius=dp(14).toFloat()
       setStroke(dp(1),if(primary) Color.rgb(169,225,255) else Color.argb(210,195,223,255))
      }
+     installRemoteFocus(this)
    }
   }
   val cancel=exitActionButton("取消",false).apply {
