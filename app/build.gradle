@@ -29,8 +29,8 @@ android {
   applicationId 'com.example.usbmediaplayer'
   minSdk 23
   targetSdk 28
-  versionCode 226
-  versionName '1.226' // Exit, large-image and USB copy stability improvements
+  versionCode 227
+  versionName '1.227' // Touch gestures and R106 infrared remote compatibility
  }
  compileOptions {
   sourceCompatibility JavaVersion.VERSION_17
