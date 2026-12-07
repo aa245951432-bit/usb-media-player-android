@@ -1274,7 +1274,7 @@ class MainActivity: Activity() {
    typeface=Typeface.DEFAULT_BOLD
    gravity=Gravity.CENTER_VERTICAL
   }
-  copyProgressFile=TextView(this).apply {
+  val progressFile=TextView(this).apply {
    text="正在统计U盘媒体文件…"
    textSize=16f
    setTextColor(Color.rgb(35,58,92))
@@ -1282,30 +1282,34 @@ class MainActivity: Activity() {
    ellipsize=android.text.TextUtils.TruncateAt.MIDDLE
    setPadding(0,dp(15),0,dp(10))
   }
-  copyProgressBar=ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal).apply {
+  copyProgressFile=progressFile
+  val progressBar=ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal).apply {
    max=100
    progress=0
    isIndeterminate=true
    progressTintList=android.content.res.ColorStateList.valueOf(Color.rgb(0,105,235))
    indeterminateTintList=android.content.res.ColorStateList.valueOf(Color.rgb(0,105,235))
   }
-  copyProgressDetail=TextView(this).apply {
+  copyProgressBar=progressBar
+  val progressDetail=TextView(this).apply {
    text="正在检查文件数量和设备剩余空间"
    textSize=14f
    setTextColor(Color.rgb(76,98,132))
    setPadding(0,dp(9),0,dp(5))
   }
+  copyProgressDetail=progressDetail
   val footer=LinearLayout(this).apply {
    orientation=LinearLayout.HORIZONTAL
    gravity=Gravity.CENTER_VERTICAL
   }
-  copyProgressPercent=TextView(this).apply {
+  val progressPercent=TextView(this).apply {
    text="准备中"
    textSize=17f
    setTextColor(Color.rgb(0,82,190))
    typeface=Typeface.DEFAULT_BOLD
   }
-  copyProgressCancelButton=TextView(this).apply {
+  copyProgressPercent=progressPercent
+  val cancelButton=TextView(this).apply {
    text="取消复制"
    textSize=16f
    gravity=Gravity.CENTER
@@ -1323,15 +1327,16 @@ class MainActivity: Activity() {
     isEnabled=false
     text="正在安全取消…"
     setTextColor(Color.rgb(110,125,145))
-    copyProgressFile?.text="正在停止复制，保留上一次完整资料…"
+    progressFile.text="正在停止复制，保留上一次完整资料…"
    }
   }
-  footer.addView(copyProgressPercent,LinearLayout.LayoutParams(0,-2,1f))
-  footer.addView(copyProgressCancelButton)
+  copyProgressCancelButton=cancelButton
+  footer.addView(progressPercent,LinearLayout.LayoutParams(0,-2,1f))
+  footer.addView(cancelButton)
   panel.addView(title,LinearLayout.LayoutParams(-1,-2))
-  panel.addView(copyProgressFile,LinearLayout.LayoutParams(-1,-2))
-  panel.addView(copyProgressBar,LinearLayout.LayoutParams(-1,dp(14)))
-  panel.addView(copyProgressDetail,LinearLayout.LayoutParams(-1,-2))
+  panel.addView(progressFile,LinearLayout.LayoutParams(-1,-2))
+  panel.addView(progressBar,LinearLayout.LayoutParams(-1,dp(14)))
+  panel.addView(progressDetail,LinearLayout.LayoutParams(-1,-2))
   panel.addView(footer,LinearLayout.LayoutParams(-1,-2).apply { topMargin=dp(8) })
 
   val dialog=Dialog(this)
