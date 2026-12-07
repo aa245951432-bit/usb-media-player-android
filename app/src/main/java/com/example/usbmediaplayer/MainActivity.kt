@@ -209,35 +209,21 @@ class MainActivity: Activity() {
   }
  }
  private lateinit var usbEventOverlay:TextView
- private val hideUsbEventOverlay=Runnable { if(::usbEventOverlay.isInitialized) usbEventOverlay.visibility=View.GONE }
- private var pendingUsbEventInserted:Boolean?=null
- private var usbEventCheckRetries=0
- private val showUsbEventMessage=object:Runnable {
-  override fun run() {
-   val inserted=pendingUsbEventInserted ?: return
-   // A removal broadcast can precede the actual volume unmount. Wait briefly
-   // for the mount table to settle before showing the removal confirmation.
-   if(!inserted && findMountedUsbRoot()!=null && usbEventCheckRetries<6) {
-    usbEventCheckRetries++
-    handler.postDelayed(this,500L)
-    return
-   }
-   pendingUsbEventInserted=null
-   if(!inserted && findMountedUsbRoot()!=null) return
-   runOnUiThread {
-    if(!isFinishing && !isDestroyed && ::usbEventOverlay.isInitialized) {
-     usbEventOverlay.text=if(inserted) "U盘已插入" else "U盘已拔出"
-     usbEventOverlay.background=GradientDrawable(GradientDrawable.Orientation.TL_BR,
-      if(inserted) intArrayOf(Color.rgb(24,154,112),Color.rgb(0,105,190))
-      else intArrayOf(Color.rgb(72,112,158),Color.rgb(31,65,115))).apply {
-       cornerRadius=dp(22).toFloat()
-       setStroke(dp(2),Color.argb(235,255,255,255))
-      }
-     usbEventOverlay.visibility=View.VISIBLE
-     handler.removeCallbacks(hideUsbEventOverlay)
-     handler.postDelayed(hideUsbEventOverlay,2000L)
+ private var usbEventGeneration=0
+ private val hideUsbEventOverlay=Runnable {
+  if(::usbEventOverlay.isInitialized) {
+   val generation=usbEventGeneration
+   usbEventOverlay.animate().cancel()
+   usbEventOverlay.animate()
+    .alpha(0f)
+    .setDuration(700L)
+    .withEndAction {
+     if(::usbEventOverlay.isInitialized && generation==usbEventGeneration) {
+      usbEventOverlay.visibility=View.GONE
+      usbEventOverlay.alpha=1f
+     }
     }
-   }
+    .start()
   }
  }
  private lateinit var idlePanel:LinearLayout
@@ -1015,11 +1001,12 @@ class MainActivity: Activity() {
   statusPanel.addView(statusDot)
   info=label("U盘未连接",19f,navy,true)
   statusPanel.addView(info,LinearLayout.LayoutParams(0,-2,1f).apply { marginStart=dp(9) })
-  storageInfoLabel=label("总容量 -- · 可用 --",15f,navy,true).apply {
+  storageInfoLabel=label("本机存储 -- · 剩余 --",15f,navy,true).apply {
    maxLines=1
    ellipsize=android.text.TextUtils.TruncateAt.END
   }
   statusPanel.addView(storageInfoLabel,LinearLayout.LayoutParams(-2,-2).apply { marginEnd=dp(16) })
+  updateDeviceStorageInfo()
   val mediaCounts=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER_VERTICAL }
   val videoCountGroup=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER_VERTICAL }
   videoCountGroup.addView(android.widget.ImageView(this).apply {
@@ -1707,19 +1694,28 @@ class MainActivity: Activity() {
   usbAttachDetectionPending=false
   handler.removeCallbacks(usbAttachRetry)
   lastUsbPath=null
-  updateStorageInfo(null)
+  updateDeviceStorageInfo()
   getSharedPreferences("usb",0).edit().remove("lastCopiedUsbPath").apply()
   if(!copying) setStatus("U盘已移除，等待重新插入",false)
   scheduleUsbEventMessage(false)
  }
 
  private fun scheduleUsbEventMessage(inserted:Boolean) {
-  handler.removeCallbacks(showUsbEventMessage)
+  usbEventGeneration++
   handler.removeCallbacks(hideUsbEventOverlay)
-  pendingUsbEventInserted=inserted
-  usbEventCheckRetries=0
-  if(::usbEventOverlay.isInitialized) usbEventOverlay.visibility=View.GONE
-  handler.postDelayed(showUsbEventMessage,3000L)
+  if(!::usbEventOverlay.isInitialized) return
+  usbEventOverlay.animate().cancel()
+  usbEventOverlay.alpha=1f
+  usbEventOverlay.text=if(inserted) "U盘已插入" else "U盘已拔出"
+  usbEventOverlay.background=GradientDrawable(GradientDrawable.Orientation.TL_BR,
+   if(inserted) intArrayOf(Color.rgb(24,154,112),Color.rgb(0,105,190))
+   else intArrayOf(Color.rgb(72,112,158),Color.rgb(31,65,115))).apply {
+    cornerRadius=dp(22).toFloat()
+    setStroke(dp(2),Color.argb(235,255,255,255))
+   }
+  usbEventOverlay.visibility=View.VISIBLE
+  // Stay fully visible for 3 seconds, then fade away smoothly.
+  handler.postDelayed(hideUsbEventOverlay,3000L)
  }
 
  private fun updateMediaCounts(videos:Int,images:Int) {
@@ -1733,23 +1729,21 @@ class MainActivity: Activity() {
   }
  }
 
- private fun updateStorageInfo(root:File?) {
-  if(root==null || !root.exists() || !root.isDirectory) {
-   setStorageInfoText("总容量 -- · 可用 --")
-   return
-  }
+ private fun updateDeviceStorageInfo() {
   try {
-   val total=root.totalSpace.coerceAtLeast(0L)
-   val usable=root.usableSpace.coerceAtLeast(0L)
-   val available=if(usable>0L) usable else root.freeSpace.coerceAtLeast(0L)
+   // /data is the Android device's internal user-data partition, never the USB drive.
+   val internalStorage=Environment.getDataDirectory()
+   val total=internalStorage.totalSpace.coerceAtLeast(0L)
+   val usable=internalStorage.usableSpace.coerceAtLeast(0L)
+   val available=if(usable>0L) usable else internalStorage.freeSpace.coerceAtLeast(0L)
    if(total<=0L) {
-    setStorageInfoText("存储容量读取失败")
+    setStorageInfoText("本机存储读取失败")
     return
    }
-   setStorageInfoText("总容量 "+formatBytes(total)+" · 可用 "+formatBytes(available.coerceAtMost(total)))
+   setStorageInfoText("本机存储 "+formatBytes(total)+" · 剩余 "+formatBytes(available.coerceAtMost(total)))
   } catch(e:Exception) {
-   android.util.Log.w("UsbPlayer","Unable to read removable storage capacity",e)
-   setStorageInfoText("存储容量读取失败")
+   android.util.Log.w("UsbPlayer","Unable to read device internal storage capacity",e)
+   setStorageInfoText("本机存储读取失败")
   }
  }
 
@@ -1837,7 +1831,7 @@ class MainActivity: Activity() {
       initialUsbCheckPending=false
       usbAttachDetectionPending=false
       handler.removeCallbacks(usbAttachRetry)
-      updateStorageInfo(root)
+      updateDeviceStorageInfo()
       if(path!=lastUsbPath) {
        scheduleUsbCopy(root)
       }
@@ -1923,7 +1917,7 @@ class MainActivity: Activity() {
   handler.removeCallbacks(usbAttachRetry)
   if(copying) return
   lastUsbPath=mountedPath
-  updateStorageInfo(root)
+  updateDeviceStorageInfo()
   android.util.Log.i("UsbPlayer","USB mounted; starting media copy immediately: $mountedPath")
   setStatus("已检测到U盘，正在立即读取媒体文件…",true)
   copyUsbPath(root)
@@ -1932,8 +1926,8 @@ class MainActivity: Activity() {
  private fun scheduleUsbCopy(uri:Uri) {
   if(copying) return
   val mountedRoot=findMountedUsbRoot()
-  if(mountedRoot!=null) updateStorageInfo(mountedRoot)
-  else setStorageInfoText("存储容量暂不可用")
+  if(mountedRoot!=null) updateDeviceStorageInfo()
+  else updateDeviceStorageInfo()
   android.util.Log.i("UsbPlayer","USB tree permission ready; starting media copy immediately: $uri")
   setStatus("U盘已授权，正在立即读取媒体文件…",true)
   copyUsbNow(uri)
