@@ -37,6 +37,12 @@ import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 
 private data class CopyStats(val videos:Int=0,val images:Int=0) { val total:Int get()=videos+images }
+private data class CopyPlan(val totalBytes:Long,val totalFiles:Int,val hasUnknownSizes:Boolean)
+private class CopyProgressState(val plan:CopyPlan,val sessionId:Int) {
+ var copiedBytes=0L
+ var copiedFiles=0
+ var lastUiUpdateAt=0L
+}
 
 private class CropVideoView(context:Context):VideoView(context) {
  private var sourceWidth=0
@@ -159,8 +165,20 @@ class MainActivity: Activity() {
  private val worker=Executors.newSingleThreadExecutor()
  private val detectionWorker=Executors.newSingleThreadExecutor()
  private val imageWorker=Executors.newSingleThreadExecutor()
+ private val thumbnailWorker=Executors.newSingleThreadExecutor()
  private val detectionBusy=AtomicBoolean(false)
+ private val copyCancellationRequested=AtomicBoolean(false)
  private var exitInProgress=false
+ @Volatile private var copying=false
+ @Volatile private var playbackGeneration=0
+ @Volatile private var thumbnailGeneration=0
+ @Volatile private var copyGeneration=0
+ private var copyProgressDialog:Dialog?=null
+ private var copyProgressBar:ProgressBar?=null
+ private var copyProgressFile:TextView?=null
+ private var copyProgressDetail:TextView?=null
+ private var copyProgressPercent:TextView?=null
+ private var copyProgressCancelButton:TextView?=null
  private val handler=Handler()
  private lateinit var image:ImageView
  private lateinit var video:VideoView
@@ -189,7 +207,6 @@ class MainActivity: Activity() {
  private lateinit var playbackProgress:SeekBar
  private var draggingProgress=false
  private var imagePaused=false
- private var playbackGeneration=0
  private var playlistRound=0
  private var currentImageBitmap:Bitmap?=null
  private var scheduledImageAdvance:Runnable?=null
@@ -801,27 +818,84 @@ class MainActivity: Activity() {
    play()
   }.setNegativeButton("关闭",null).show()
  }
+ private fun decodeThumbnail(file:File,targetWidth:Int,targetHeight:Int):Bitmap? {
+  val bounds=BitmapFactory.Options().apply { inJustDecodeBounds=true }
+  BitmapFactory.decodeFile(file.absolutePath,bounds)
+  if(bounds.outWidth<=0 || bounds.outHeight<=0) return null
+  var sample=1
+  while(bounds.outWidth/sample>targetWidth || bounds.outHeight/sample>targetHeight) {
+   sample*=2
+   if(sample>=512) break
+  }
+  val options=BitmapFactory.Options().apply {
+   inJustDecodeBounds=false
+   inSampleSize=sample
+   inPreferredConfig=Bitmap.Config.RGB_565
+  }
+  return BitmapFactory.decodeFile(file.absolutePath,options)
+ }
+
  private fun showImageThumbnails() {
-  val pics=items.filter { it.extension.toLowerCase() in setOf("jpg","jpeg","png","bmp","gif","webp") }
+  val pics=items.filter { it.extension.toLowerCase(java.util.Locale.ROOT) in setOf("jpg","jpeg","png","bmp","gif","webp") }
   if(pics.isEmpty()) { setStatus("当前没有图片可预览",false); return }
+  val request=++thumbnailGeneration
   val scroll=ScrollView(this)
   val grid=GridLayout(this).apply { columnCount=3; setPadding(dp(8),dp(8),dp(8),dp(8)) }
+  val thumbViews=mutableListOf<ImageView>()
+  val loadedBitmaps=mutableListOf<Bitmap>()
+  var dialog:AlertDialog?=null
   for((i,file) in pics.withIndex()) {
    val cell=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; gravity=Gravity.CENTER; setPadding(dp(5),dp(5),dp(5),dp(5)); background=rounded(Color.rgb(232,242,255),8) }
    val thumb=ImageView(this).apply {
     scaleType=ImageView.ScaleType.CENTER_CROP
-    try { setImageBitmap(BitmapFactory.decodeFile(file.absolutePath)) } catch (_:Exception) {}
+    setBackgroundColor(Color.rgb(215,228,247))
    }
+   thumbViews.add(thumb)
    cell.addView(thumb,LinearLayout.LayoutParams(dp(112),dp(76)))
    cell.addView(TextView(this).apply { text=file.name; textSize=10f; setTextColor(Color.rgb(20,45,80)); maxLines=2; gravity=Gravity.CENTER })
    cell.setOnClickListener {
+    dialog?.dismiss()
     activeItems.clear(); activeItems.addAll(pics); index=i
     play()
    }
    grid.addView(cell,GridLayout.LayoutParams().apply { width=dp(122); height=dp(112); setMargins(dp(3),dp(3),dp(3),dp(3)) })
   }
   scroll.addView(grid)
-  AlertDialog.Builder(this).setTitle("图片缩略图（"+pics.size+"）").setView(scroll).setNegativeButton("关闭",null).show()
+  dialog=AlertDialog.Builder(this).setTitle("图片缩略图（"+pics.size+"）").setView(scroll).setNegativeButton("关闭",null).create()
+  dialog?.setOnDismissListener {
+   thumbnailGeneration++
+   thumbViews.forEach { it.setImageDrawable(null) }
+   loadedBitmaps.forEach { if(!it.isRecycled) try { it.recycle() } catch(_:Exception) {} }
+   loadedBitmaps.clear()
+  }
+  dialog?.show()
+  for((i,file) in pics.withIndex()) {
+   val thumb=thumbViews[i]
+   try {
+    thumbnailWorker.execute {
+     if(request!=thumbnailGeneration || Thread.currentThread().isInterrupted) return@execute
+     val bitmap=try { decodeThumbnail(file,dp(224),dp(152)) } catch(e:OutOfMemoryError) {
+      android.util.Log.w("UsbPlayer","Thumbnail decode skipped after memory pressure: "+file.name,e)
+      null
+     } catch(e:Exception) {
+      android.util.Log.w("UsbPlayer","Thumbnail decode failed: "+file.name,e)
+      null
+     }
+     handler.post {
+      if(bitmap==null) return@post
+      if(request==thumbnailGeneration && dialog?.isShowing==true && !isFinishing && !isDestroyed) {
+       thumb.setImageBitmap(bitmap)
+       loadedBitmaps.add(bitmap)
+      } else if(!bitmap.isRecycled) {
+       bitmap.recycle()
+      }
+     }
+    }
+   } catch(e:java.util.concurrent.RejectedExecutionException) {
+    android.util.Log.w("UsbPlayer","Thumbnail worker is shutting down",e)
+    break
+   }
+  }
  }
  private fun cancelScheduledImageAdvance() {
   scheduledImageAdvance?.let { handler.removeCallbacks(it) }
@@ -854,22 +928,35 @@ class MainActivity: Activity() {
   }
  }
 
- private fun decodeAdImage(file:File):Bitmap? {
+ private fun decodeAdImage(file:File,generation:Int):Bitmap? {
+  if(generation!=playbackGeneration || isFinishing || isDestroyed) return null
   val bounds=BitmapFactory.Options().apply { inJustDecodeBounds=true }
   BitmapFactory.decodeFile(file.absolutePath,bounds)
   if(bounds.outWidth<=0 || bounds.outHeight<=0) return null
-  val targetW=resources.displayMetrics.widthPixels.coerceAtLeast(640)
-  val targetH=resources.displayMetrics.heightPixels.coerceAtLeast(400)
+  if(generation!=playbackGeneration || isFinishing || isDestroyed) return null
+
+  // Decode to at most about 1.5x the panel size. The previous sampling loop
+  // selected one step too little, which could use several times more RAM on 4K/8K photos.
+  val targetW=(resources.displayMetrics.widthPixels*1.5f).toInt().coerceAtLeast(640)
+  val targetH=(resources.displayMetrics.heightPixels*1.5f).toInt().coerceAtLeast(400)
   var sample=1
-  while(bounds.outWidth/(sample*2)>targetW*2 || bounds.outHeight/(sample*2)>targetH*2) {
-   sample*=2
+  while(bounds.outWidth/sample>targetW || bounds.outHeight/sample>targetH) sample*=2
+
+  while(sample<=512) {
+   if(generation!=playbackGeneration || isFinishing || isDestroyed) return null
+   try {
+    val options=BitmapFactory.Options().apply {
+     inJustDecodeBounds=false
+     inSampleSize=sample
+     inPreferredConfig=Bitmap.Config.ARGB_8888
+    }
+    return BitmapFactory.decodeFile(file.absolutePath,options)
+   } catch(e:OutOfMemoryError) {
+    android.util.Log.w("UsbPlayer","Large image decode ran out of memory; retrying at lower resolution: "+file.name,e)
+    sample*=2
+   }
   }
-  val options=BitmapFactory.Options().apply {
-   inJustDecodeBounds=false
-   inSampleSize=sample
-   inPreferredConfig=Bitmap.Config.ARGB_8888
-  }
-  return BitmapFactory.decodeFile(file.absolutePath,options)
+  return null
  }
 
  private fun showAdImage(file:File,generation:Int) {
@@ -888,7 +975,9 @@ class MainActivity: Activity() {
   imageWorker.execute {
    var decoded:Bitmap?=null
    var failure:Throwable?=null
-   try { decoded=decodeAdImage(file) } catch(t:Throwable) { failure=t }
+   try {
+    if(generation==playbackGeneration && !isFinishing && !isDestroyed) decoded=decodeAdImage(file,generation)
+   } catch(t:Throwable) { failure=t }
    handler.post {
     if(generation!=playbackGeneration || isFinishing || isDestroyed) {
      if(decoded!=null && !decoded!!.isRecycled) decoded!!.recycle()
@@ -1167,31 +1256,307 @@ class MainActivity: Activity() {
   handler.postDelayed(autoCopyCountdown,1000)
  }
 
- private fun copyUsbPath(root:File) {
-  if(copying) return
-  copying=true
-  setStatus("检测到U盘："+root.name+"，正在检查视频和图片…",true)
-  buttons.visibility=View.VISIBLE
-  worker.execute {
-   try {
-    val dest=File(filesDir,"USB内容")
-    val stats=replaceWithFreshCopy(dest) { staging -> copyFileTree(root,staging,root.canonicalFile) }
-    runOnUiThread {
-     copying=false
-     getSharedPreferences("usb",0).edit().putString("lastCopiedUsbPath",root.canonicalPath).apply()
-     lastUsbPath=root.canonicalPath
-     lastCopyStats=stats
-     updateMediaCounts(stats.videos,stats.images)
-     setStatus("U盘复制完成，正在整理媒体文件",false)
-     scanAndPlay()
-    }
-   } catch(e:Exception) {
-    runOnUiThread {
-     copying=false
-     setStatus("U盘读取失败："+(e.message ?: "请检查存储权限"),false)
-     buttons.visibility=View.VISIBLE
+ private fun showCopyProgressDialog() {
+  if(isFinishing || isDestroyed) return
+  dismissCopyProgressDialog()
+  val panel=LinearLayout(this).apply {
+   orientation=LinearLayout.VERTICAL
+   setPadding(dp(26),dp(22),dp(26),dp(18))
+   background=GradientDrawable().apply {
+    setColor(Color.rgb(239,246,255))
+    cornerRadius=dp(20).toFloat()
+    setStroke(dp(2),Color.rgb(104,166,245))
+   }
+  }
+  val title=TextView(this).apply {
+   text="正在复制U盘资料"
+   textSize=23f
+   setTextColor(Color.rgb(20,48,96))
+   typeface=Typeface.DEFAULT_BOLD
+   gravity=Gravity.CENTER_VERTICAL
+  }
+  copyProgressFile=TextView(this).apply {
+   text="正在统计U盘媒体文件…"
+   textSize=16f
+   setTextColor(Color.rgb(35,58,92))
+   maxLines=2
+   ellipsize=android.text.TextUtils.TruncateAt.MIDDLE
+   setPadding(0,dp(15),0,dp(10))
+  }
+  copyProgressBar=ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal).apply {
+   max=100
+   progress=0
+   isIndeterminate=true
+   progressTintList=android.content.res.ColorStateList.valueOf(Color.rgb(0,105,235))
+   indeterminateTintList=android.content.res.ColorStateList.valueOf(Color.rgb(0,105,235))
+  }
+  copyProgressDetail=TextView(this).apply {
+   text="正在检查文件数量和设备剩余空间"
+   textSize=14f
+   setTextColor(Color.rgb(76,98,132))
+   setPadding(0,dp(9),0,dp(5))
+  }
+  val footer=LinearLayout(this).apply {
+   orientation=LinearLayout.HORIZONTAL
+   gravity=Gravity.CENTER_VERTICAL
+  }
+  copyProgressPercent=TextView(this).apply {
+   text="准备中"
+   textSize=17f
+   setTextColor(Color.rgb(0,82,190))
+   typeface=Typeface.DEFAULT_BOLD
+  }
+  copyProgressCancelButton=TextView(this).apply {
+   text="取消复制"
+   textSize=16f
+   gravity=Gravity.CENTER
+   setTextColor(Color.rgb(30,62,110))
+   background=GradientDrawable().apply {
+    setColor(Color.rgb(255,255,255))
+    cornerRadius=dp(10).toFloat()
+    setStroke(dp(1),Color.rgb(170,194,226))
+   }
+   setPadding(dp(20),dp(9),dp(20),dp(9))
+   isClickable=true
+   isFocusable=true
+   setOnClickListener {
+    copyCancellationRequested.set(true)
+    isEnabled=false
+    text="正在安全取消…"
+    setTextColor(Color.rgb(110,125,145))
+    copyProgressFile?.text="正在停止复制，保留上一次完整资料…"
+   }
+  }
+  footer.addView(copyProgressPercent,LinearLayout.LayoutParams(0,-2,1f))
+  footer.addView(copyProgressCancelButton)
+  panel.addView(title,LinearLayout.LayoutParams(-1,-2))
+  panel.addView(copyProgressFile,LinearLayout.LayoutParams(-1,-2))
+  panel.addView(copyProgressBar,LinearLayout.LayoutParams(-1,dp(14)))
+  panel.addView(copyProgressDetail,LinearLayout.LayoutParams(-1,-2))
+  panel.addView(footer,LinearLayout.LayoutParams(-1,-2).apply { topMargin=dp(8) })
+
+  val dialog=Dialog(this)
+  dialog.setContentView(panel)
+  dialog.setCancelable(false)
+  dialog.setCanceledOnTouchOutside(false)
+  copyProgressDialog=dialog
+  dialog.show()
+  dialog.window?.apply {
+   setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+   addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+   setDimAmount(0.24f)
+   setGravity(Gravity.CENTER)
+   val width=(resources.displayMetrics.widthPixels-dp(56)).coerceAtLeast(dp(280)).coerceAtMost(dp(760))
+   setLayout(width,WindowManager.LayoutParams.WRAP_CONTENT)
+  }
+ }
+
+ private fun dismissCopyProgressDialog() {
+  val dialog=copyProgressDialog
+  copyProgressDialog=null
+  copyProgressBar=null
+  copyProgressFile=null
+  copyProgressDetail=null
+  copyProgressPercent=null
+  copyProgressCancelButton=null
+  try { if(dialog?.isShowing==true) dialog.dismiss() } catch(e:Exception) {
+   android.util.Log.w("UsbPlayer","Unable to dismiss copy progress dialog",e)
+  }
+ }
+
+ private fun checkCopyActive() {
+  if(copyCancellationRequested.get() || Thread.currentThread().isInterrupted) {
+   throw java.util.concurrent.CancellationException("复制已取消")
+  }
+ }
+
+ private fun formatBytes(bytes:Long):String {
+  if(bytes<1024L) return bytes.toString()+" B"
+  val kb=bytes/1024.0
+  if(kb<1024.0) return String.format(java.util.Locale.getDefault(),"%.1f KB",kb)
+  val mb=kb/1024.0
+  if(mb<1024.0) return String.format(java.util.Locale.getDefault(),"%.1f MB",mb)
+  return String.format(java.util.Locale.getDefault(),"%.2f GB",mb/1024.0)
+ }
+
+ private fun inspectFileTree(source:File):CopyPlan {
+  val root=source.canonicalFile
+  if(!root.exists() || !root.isDirectory || !root.canRead()) error("U盘根目录不可读取")
+  val mediaExt=setOf("mp4","m4v","3gp","webm","mkv","avi","mov","jpg","jpeg","png","bmp","gif","webp")
+  val rootPath=root.canonicalPath.trimEnd(File.separatorChar)
+  val rootPrefix=rootPath+File.separator
+  val pending=java.util.ArrayDeque<File>()
+  val visited=HashSet<String>()
+  pending.addLast(root)
+  var totalBytes=0L
+  var totalFiles=0
+  var unknownSizes=false
+  while(!pending.isEmpty()) {
+   checkCopyActive()
+   val directory=pending.removeLast().canonicalFile
+   val path=directory.path
+   if(path!=rootPath && !path.startsWith(rootPrefix)) continue
+   if(!visited.add(path)) continue
+   val children=directory.listFiles() ?: error("无法读取U盘目录："+directory.name)
+   for(child in children) {
+    checkCopyActive()
+    val file=try { child.canonicalFile } catch(_:Exception) { continue }
+    val filePath=file.path
+    if(filePath!=rootPath && !filePath.startsWith(rootPrefix)) continue
+    if(file.isDirectory) pending.addLast(file)
+    else if(file.isFile && file.extension.toLowerCase(java.util.Locale.ROOT) in mediaExt) {
+     totalFiles++
+     val length=file.length()
+     if(length>0L) totalBytes=if(Long.MAX_VALUE-totalBytes<length) Long.MAX_VALUE else totalBytes+length
+     else unknownSizes=true
     }
    }
+  }
+  return CopyPlan(totalBytes,totalFiles,unknownSizes)
+ }
+
+ private fun inspectDocumentTree(source:DocumentFile):CopyPlan {
+  val mediaExt=setOf("mp4","m4v","3gp","webm","mkv","avi","mov","jpg","jpeg","png","bmp","gif","webp")
+  val pending=java.util.ArrayDeque<DocumentFile>()
+  val visited=HashSet<String>()
+  pending.addLast(source)
+  var totalBytes=0L
+  var totalFiles=0
+  var unknownSizes=false
+  while(!pending.isEmpty()) {
+   checkCopyActive()
+   val directory=pending.removeLast()
+   if(!visited.add(directory.uri.toString())) continue
+   for(file in directory.listFiles()) {
+    checkCopyActive()
+    if(file.isDirectory) pending.addLast(file)
+    else if(file.isFile) {
+     val name=file.name ?: ""
+     val ext=name.substringAfterLast('.', "").toLowerCase(java.util.Locale.ROOT)
+     if(ext !in mediaExt) continue
+     totalFiles++
+     val length=file.length()
+     if(length>0L) totalBytes=if(Long.MAX_VALUE-totalBytes<length) Long.MAX_VALUE else totalBytes+length
+     else unknownSizes=true
+    }
+   }
+  }
+  return CopyPlan(totalBytes,totalFiles,unknownSizes)
+ }
+
+ private fun ensureStorageSpace(plan:CopyPlan):Long {
+  if(plan.totalFiles<=0) error("U盘中没有找到可复制的视频或图片")
+  val available=filesDir.usableSpace.coerceAtLeast(0L)
+  val reserve=if(plan.hasUnknownSizes) 128L*1024L*1024L else maxOf(32L*1024L*1024L,plan.totalBytes/10L)
+  val required=if(Long.MAX_VALUE-plan.totalBytes<reserve) Long.MAX_VALUE else plan.totalBytes+reserve
+  if(available<required) {
+   error("设备剩余空间不足：预计至少需要 "+formatBytes(required)+"，当前可用 "+formatBytes(available))
+  }
+  return available
+ }
+
+ private fun updateCopyPlan(state:CopyProgressState,availableBytes:Long) {
+  val plan=state.plan
+  val knownText=if(plan.hasUnknownSizes) "已知文件大小 "+formatBytes(plan.totalBytes)+"（部分文件大小无法预估）" else "预计总量 "+formatBytes(plan.totalBytes)
+  runOnUiThread {
+   if(state.sessionId!=copyGeneration || isFinishing || isDestroyed || copyProgressDialog?.isShowing!=true) return@runOnUiThread
+   copyProgressBar?.isIndeterminate=false
+   copyProgressBar?.progress=0
+   copyProgressPercent?.text="0%"
+   copyProgressFile?.text="准备复制 "+plan.totalFiles+" 个媒体文件"
+   copyProgressDetail?.text="可用空间 "+formatBytes(availableBytes)+" · "+knownText
+  }
+ }
+
+ private fun publishCopyProgress(state:CopyProgressState,currentFile:String,force:Boolean=false) {
+  val now=System.currentTimeMillis()
+  if(!force && now-state.lastUiUpdateAt<250L) return
+  state.lastUiUpdateAt=now
+  val plan=state.plan
+  val percent=if(!plan.hasUnknownSizes && plan.totalBytes>0L) {
+   (state.copiedBytes.toDouble()/plan.totalBytes.toDouble()*100.0).toInt().coerceIn(0,99)
+  } else {
+   (state.copiedFiles.toDouble()/plan.totalFiles.coerceAtLeast(1).toDouble()*100.0).toInt().coerceIn(0,99)
+  }
+  val copiedBytes=state.copiedBytes
+  val copiedFiles=state.copiedFiles
+  val detail=if(!plan.hasUnknownSizes && plan.totalBytes>0L) {
+   copiedFiles.toString()+"/"+plan.totalFiles+" 个文件 · "+formatBytes(copiedBytes)+" / "+formatBytes(plan.totalBytes)
+  } else {
+   copiedFiles.toString()+"/"+plan.totalFiles+" 个文件 · 文件大小无法完整预估"
+  }
+  runOnUiThread {
+   if(state.sessionId!=copyGeneration || isFinishing || isDestroyed || copyProgressDialog?.isShowing!=true) return@runOnUiThread
+   copyProgressBar?.isIndeterminate=false
+   copyProgressBar?.progress=percent
+   copyProgressPercent?.text=percent.toString()+"%"
+   copyProgressFile?.text="当前文件："+currentFile
+   copyProgressDetail?.text=detail
+  }
+ }
+
+ private fun copyStreamWithProgress(input:java.io.InputStream,output:java.io.OutputStream,relativePath:String,state:CopyProgressState) {
+  publishCopyProgress(state,relativePath,true)
+  val buffer=ByteArray(64*1024)
+  while(true) {
+   checkCopyActive()
+   val read=input.read(buffer)
+   if(read<0) break
+   output.write(buffer,0,read)
+   state.copiedBytes+=read.toLong()
+   publishCopyProgress(state,relativePath,false)
+  }
+  state.copiedFiles++
+  publishCopyProgress(state,relativePath,true)
+ }
+
+ private fun copyUsbPath(root:File) {
+  if(copying || isFinishing || isDestroyed) return
+  copying=true
+  copyCancellationRequested.set(false)
+  copyGeneration++
+  val session=copyGeneration
+  showCopyProgressDialog()
+  setStatus("检测到U盘，正在统计媒体文件并检查设备空间…",true)
+  buttons.visibility=View.VISIBLE
+  try {
+   worker.execute {
+    try {
+     val canonicalRoot=root.canonicalFile
+     val plan=inspectFileTree(canonicalRoot)
+     val available=ensureStorageSpace(plan)
+     val progress=CopyProgressState(plan,session)
+     updateCopyPlan(progress,available)
+     val dest=File(filesDir,"USB内容")
+     val stats=replaceWithFreshCopy(dest) { staging -> copyFileTree(canonicalRoot,staging,canonicalRoot,progress) }
+     runOnUiThread {
+      if(isFinishing || isDestroyed || session!=copyGeneration) return@runOnUiThread
+      copying=false
+      dismissCopyProgressDialog()
+      getSharedPreferences("usb",0).edit().putString("lastCopiedUsbPath",canonicalRoot.canonicalPath).apply()
+      lastUsbPath=canonicalRoot.canonicalPath
+      lastCopyStats=stats
+      updateMediaCounts(stats.videos,stats.images)
+      setStatus("U盘复制完成，正在整理媒体文件",false)
+      scanAndPlay()
+     }
+    } catch(e:Exception) {
+     val cancelled=copyCancellationRequested.get() || e is java.util.concurrent.CancellationException || Thread.currentThread().isInterrupted
+     runOnUiThread {
+      if(isFinishing || isDestroyed || session!=copyGeneration) return@runOnUiThread
+      copying=false
+      dismissCopyProgressDialog()
+      lastUsbPath=null
+      getSharedPreferences("usb",0).edit().remove("lastCopiedUsbPath").apply()
+      setStatus(if(cancelled) "复制已取消，原有资料已保留" else "U盘读取失败："+(e.message ?: "请检查存储空间和权限"),false)
+      buttons.visibility=View.VISIBLE
+     }
+    }
+   }
+  } catch(e:java.util.concurrent.RejectedExecutionException) {
+   copying=false
+   dismissCopyProgressDialog()
+   setStatus("复制任务无法启动，请重新扫描U盘",false)
   }
  }
 
@@ -1209,6 +1574,7 @@ class MainActivity: Activity() {
 
   try {
    val copied=copier(staging)
+   checkCopyActive()
    val stagedStats=countMediaFiles(staging)
    // Never replace a valid previous copy with an empty or incomplete USB scan.
    if(copied.total==0 || stagedStats.total==0) {
@@ -1218,6 +1584,7 @@ class MainActivity: Activity() {
     error("复制文件数量校验失败，已保留上次资料")
    }
 
+   checkCopyActive()
    if(dest.exists() && !dest.renameTo(backup)) error("无法备份设备旧资料")
    if(!staging.renameTo(dest)) {
     if(backup.exists()) backup.renameTo(dest)
@@ -1254,7 +1621,7 @@ class MainActivity: Activity() {
   if(file.isDirectory) file.listFiles()?.forEach { deleteRecursively(it) }
   if(file.exists() && !file.delete()) error("无法清理旧文件："+file.name)
  }
- private fun copyFileTree(source:File,target:File,usbRoot:File):CopyStats {
+ private fun copyFileTree(source:File,target:File,usbRoot:File,progress:CopyProgressState):CopyStats {
   if(!source.isDirectory) error("U盘根目录不可读取")
   if(!target.exists() && !target.mkdirs()) error("无法创建媒体目录")
   val mediaExt=setOf("mp4","m4v","3gp","webm","mkv","avi","mov","jpg","jpeg","png","bmp","gif","webp")
@@ -1269,6 +1636,7 @@ class MainActivity: Activity() {
 
   // Iterative traversal avoids deep-recursion stack overflows on unusual USB layouts.
   while(!pending.isEmpty()) {
+   checkCopyActive()
    val (directory,outDirectory)=pending.removeLast()
    val canonicalDirectory=directory.canonicalFile
    val directoryPath=canonicalDirectory.path
@@ -1276,6 +1644,7 @@ class MainActivity: Activity() {
    if(!visited.add(directoryPath)) continue
    val children=canonicalDirectory.listFiles() ?: error("无法读取U盘目录："+canonicalDirectory.name)
    for(file in children) {
+    checkCopyActive()
     val canonical=try { file.canonicalFile } catch(_:Exception) { continue }
     val path=canonical.path
     if(path!=rootPath && !path.startsWith(rootPrefix)) continue
@@ -1292,7 +1661,7 @@ class MainActivity: Activity() {
      val parent=out.parentFile
      if(parent!=null && !parent.exists() && !parent.mkdirs()) error("无法创建媒体目录："+parent.name)
      canonical.inputStream().buffered().use { input ->
-      FileOutputStream(out).buffered().use { output -> input.copyTo(output) }
+      FileOutputStream(out).buffered().use { output -> copyStreamWithProgress(input,output,relative,progress) }
      }
      if(canonical.lastModified()>0) out.setLastModified(canonical.lastModified())
      if(ext in videoExt) videos++ else images++
@@ -1322,32 +1691,53 @@ class MainActivity: Activity() {
   }
  }
  private fun copyUsbNow(uri:Uri) {
-  if(copying) return
+  if(copying || isFinishing || isDestroyed) return
   copying=true
-  setStatus("正在检查U盘根目录的视频和图片…",true)
+  copyCancellationRequested.set(false)
+  copyGeneration++
+  val session=copyGeneration
+  showCopyProgressDialog()
+  setStatus("正在统计U盘媒体文件并检查设备空间…",true)
   buttons.visibility=View.VISIBLE
-  worker.execute {
-   try {
-    val root=DocumentFile.fromTreeUri(this,uri) ?: error("U盘不可访问，请重新授权")
-    if(!root.canRead()) error("没有U盘读取权限，请重新授权")
-    val dest=File(filesDir,"USB内容")
-    val stats=replaceWithFreshCopy(dest) { staging -> copyTree(root,staging) }
-    runOnUiThread {
-     copying=false
-     lastCopyStats=stats
-     updateMediaCounts(stats.videos,stats.images)
-     setStatus("复制完成：视频 "+stats.videos+" 个，图片 "+stats.images+" 张",false)
-     scanAndPlay()
+  try {
+   worker.execute {
+    try {
+     val root=DocumentFile.fromTreeUri(this,uri) ?: error("U盘不可访问，请重新授权")
+     if(!root.canRead()) error("没有U盘读取权限，请重新授权")
+     val plan=inspectDocumentTree(root)
+     val available=ensureStorageSpace(plan)
+     val progress=CopyProgressState(plan,session)
+     updateCopyPlan(progress,available)
+     val dest=File(filesDir,"USB内容")
+     val stats=replaceWithFreshCopy(dest) { staging -> copyTree(root,staging,progress) }
+     runOnUiThread {
+      if(isFinishing || isDestroyed || session!=copyGeneration) return@runOnUiThread
+      copying=false
+      dismissCopyProgressDialog()
+      lastCopyStats=stats
+      updateMediaCounts(stats.videos,stats.images)
+      setStatus("复制完成：视频 "+stats.videos+" 个，图片 "+stats.images+" 张",false)
+      scanAndPlay()
+     }
+    } catch(e:Exception) {
+     val cancelled=copyCancellationRequested.get() || e is java.util.concurrent.CancellationException || Thread.currentThread().isInterrupted
+     runOnUiThread {
+      if(isFinishing || isDestroyed || session!=copyGeneration) return@runOnUiThread
+      copying=false
+      dismissCopyProgressDialog()
+      setStatus(if(cancelled) "复制已取消，原有资料已保留" else "读取失败："+(e.message ?: "请检查存储空间或U盘权限"),false)
+      buttons.visibility=View.VISIBLE
+     }
     }
-   } catch(e:Exception) { runOnUiThread {
-    copying=false
-    setStatus("读取失败："+(e.message ?: "请重新授权U盘"),false)
-    buttons.visibility=View.VISIBLE
-    getSharedPreferences("usb",0).edit().remove("tree").apply()
-   } }
+   }
+  } catch(e:java.util.concurrent.RejectedExecutionException) {
+   copying=false
+   dismissCopyProgressDialog()
+   setStatus("复制任务无法启动，请重新扫描U盘",false)
   }
  }
- private fun copyTree(src:DocumentFile,dst:File):CopyStats {
+
+ private fun copyTree(src:DocumentFile,dst:File,progress:CopyProgressState):CopyStats {
   var videos=0
   var images=0
   val mediaExt=setOf("mp4","m4v","3gp","webm","mkv","avi","mov","jpg","jpeg","png","bmp","gif","webp")
@@ -1358,9 +1748,11 @@ class MainActivity: Activity() {
   val visited=HashSet<String>()
   pending.addLast(src to dst)
   while(!pending.isEmpty()) {
+   checkCopyActive()
    val (directory,outDirectory)=pending.removeLast()
    if(!visited.add(directory.uri.toString())) continue
    for(f in directory.listFiles()) {
+    checkCopyActive()
     val safeName=(f.name ?: "未命名文件").replace("/","_").replace("\\","_")
     if(f.isDirectory) {
      val childOut=File(outDirectory,safeName)
@@ -1370,9 +1762,10 @@ class MainActivity: Activity() {
      val ext=safeName.substringAfterLast('.', "").toLowerCase(java.util.Locale.ROOT)
      if(ext !in mediaExt) continue
      val out=File(outDirectory,safeName)
+     val relative=out.absolutePath.removePrefix(dst.absolutePath+File.separator)
      val input=contentResolver.openInputStream(f.uri) ?: error("无法读取媒体文件："+safeName)
      input.use { stream ->
-      FileOutputStream(out).buffered().use { output -> stream.copyTo(output) }
+      FileOutputStream(out).buffered().use { output -> copyStreamWithProgress(stream,output,relative,progress) }
      }
      if(f.lastModified()>0) out.setLastModified(f.lastModified())
      if(ext in videoExt) videos++ else images++
@@ -2159,9 +2552,14 @@ class MainActivity: Activity() {
    }
   }
   clearCurrentImage()
+  copyCancellationRequested.set(true)
+  copyGeneration++
+  copying=false
+  dismissCopyProgressDialog()
   imageWorker.shutdownNow()
-  worker.shutdown()
-  detectionWorker.shutdown()
+  thumbnailWorker.shutdownNow()
+  worker.shutdownNow()
+  detectionWorker.shutdownNow()
   super.onDestroy()
  }
 }
