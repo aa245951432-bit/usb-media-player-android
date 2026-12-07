@@ -160,6 +160,7 @@ class MainActivity: Activity() {
  private val detectionWorker=Executors.newSingleThreadExecutor()
  private val imageWorker=Executors.newSingleThreadExecutor()
  private val detectionBusy=AtomicBoolean(false)
+ private var exitInProgress=false
  private val handler=Handler()
  private lateinit var image:ImageView
  private lateinit var video:VideoView
@@ -508,11 +509,14 @@ class MainActivity: Activity() {
   }
   val confirm=exitActionButton("退出",true).apply {
    setOnClickListener {
+    if(exitInProgress) return@setOnClickListener
+    exitInProgress=true
+    isEnabled=false
+    // Let Activity.onDestroy own playback/resource teardown exactly once.
+    // finish() is sufficient because this player has a single Activity;
+    // finishAffinity() is unnecessary and less compatible with vendor ROMs.
     dialog.dismiss()
-    handler.removeCallbacks(usbAttachRetry)
-    cancelScheduledImageAdvance()
-    try { video.stopPlayback() } catch(_:Exception) {}
-    finishAffinity()
+    finish()
    }
   }
   buttons.addView(cancel,LinearLayout.LayoutParams(0,dp(58),1f).apply { marginEnd=dp(10) })
@@ -2135,16 +2139,27 @@ class MainActivity: Activity() {
   play()
  }
  override fun onDestroy() {
-  cancelScheduledImageAdvance()
-  clearCurrentImage()
-  imageWorker.shutdownNow()
-  handler.removeCallbacks(usbAttachRetry)
-  handler.removeCallbacks(autoCopyCountdown)
+  // Invalidate pending playback callbacks before releasing the player.
+  playbackGeneration++
+  usbAttachDetectionPending=false
   pendingUsbRoot=null
   pendingUsbUri=null
-  handler.removeCallbacks(progressUpdater)
-  handler.removeCallbacks(clockUpdater)
-  handler.removeCallbacks(hideVideoControls)
+  handler.removeCallbacksAndMessages(null)
+  cancelScheduledImageAdvance()
+
+  // Stop/release VideoView once, from the Activity teardown path only.
+  if(::video.isInitialized) {
+   try {
+    video.setOnCompletionListener(null)
+    video.setOnErrorListener(null)
+    video.setOnPreparedListener(null)
+    video.stopPlayback()
+   } catch(e:Exception) {
+    android.util.Log.w("UsbPlayer","VideoView cleanup during exit",e)
+   }
+  }
+  clearCurrentImage()
+  imageWorker.shutdownNow()
   worker.shutdown()
   detectionWorker.shutdown()
   super.onDestroy()
