@@ -29,8 +29,8 @@ android {
   applicationId 'com.example.usbmediaplayer'
   minSdk 23
   targetSdk 28
-  versionCode 315
-  versionName '1.315' // USB update APK root-only detection
+  versionCode 316
+  versionName '1.316' // USB media root-only scanning and copying
  }
  compileOptions {
   sourceCompatibility JavaVersion.VERSION_17
