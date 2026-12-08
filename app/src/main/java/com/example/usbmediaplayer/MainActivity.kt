@@ -2863,17 +2863,18 @@ class MainActivity: Activity() {
 
   val navy=Color.rgb(12,48,112)
   val mutedNavy=Color.rgb(70,101,151)
-  fun roundedBackground(selected:Boolean, radius:Int=12):GradientDrawable {
+  val blue=Color.rgb(0,112,235)
+  fun roundedBackground(selected:Boolean,radius:Int=12):GradientDrawable {
    return GradientDrawable(GradientDrawable.Orientation.TL_BR,
     if(selected) intArrayOf(Color.rgb(0,142,255),Color.rgb(0,78,220))
-    else intArrayOf(Color.argb(242,255,255,255),Color.argb(222,222,239,255))).apply {
+    else intArrayOf(Color.argb(244,255,255,255),Color.argb(224,224,239,255))).apply {
      cornerRadius=dp(radius).toFloat()
-     setStroke(dp(1),if(selected) Color.WHITE else Color.argb(230,255,255,255))
+     setStroke(dp(1),if(selected) Color.WHITE else Color.argb(225,255,255,255))
    }
   }
   fun glassCard():GradientDrawable=GradientDrawable(GradientDrawable.Orientation.TL_BR,
-   intArrayOf(Color.argb(240,255,255,255),Color.argb(216,225,239,255))).apply {
-   cornerRadius=dp(15).toFloat()
+   intArrayOf(Color.argb(246,255,255,255),Color.argb(224,225,239,255))).apply {
+   cornerRadius=dp(16).toFloat()
    setStroke(dp(1),Color.argb(235,255,255,255))
   }
   fun textView(text:String,size:Float,color:Int,bold:Boolean=false):TextView=TextView(this).apply {
@@ -2893,7 +2894,7 @@ class MainActivity: Activity() {
    orientation=LinearLayout.VERTICAL
    setPadding(dp(16),dp(12),dp(16),dp(12))
    background=GradientDrawable(GradientDrawable.Orientation.TL_BR,
-    intArrayOf(Color.argb(249,255,255,255),Color.argb(235,226,241,255))).apply {
+    intArrayOf(Color.argb(250,255,255,255),Color.argb(239,226,241,255))).apply {
      cornerRadius=dp(24).toFloat()
      setStroke(dp(2),Color.argb(245,255,255,255))
    }
@@ -2913,14 +2914,15 @@ class MainActivity: Activity() {
    gravity=Gravity.CENTER
    background=roundedBackground(false,12)
    isClickable=true
+   isFocusable=true
   }
   header.addView(back,LinearLayout.LayoutParams(dp(58),dp(50)))
   val headingColumn=LinearLayout(this).apply {
    orientation=LinearLayout.VERTICAL
    gravity=Gravity.CENTER
   }
-  headingColumn.addView(textView("播放设置",27f,navy,true).apply { gravity=Gravity.CENTER })
-  headingColumn.addView(textView("播放模式 · 图片显示 · 音量与设备启动",12f,mutedNavy).apply { gravity=Gravity.CENTER })
+  headingColumn.addView(textView("设置中心",27f,navy,true).apply { gravity=Gravity.CENTER })
+  headingColumn.addView(textView("分类管理 · 遥控器友好 · 浅色高清界面",12f,mutedNavy).apply { gravity=Gravity.CENTER })
   header.addView(headingColumn,LinearLayout.LayoutParams(0,dp(50),1f))
   val versionBadge=textView("V"+getInstalledVersionName(),16f,navy,true).apply {
    gravity=Gravity.CENTER
@@ -2934,15 +2936,53 @@ class MainActivity: Activity() {
   header.addView(versionBadge,LinearLayout.LayoutParams(dp(116),dp(50)))
   panel.addView(header,LinearLayout.LayoutParams(-1,dp(58)))
 
-  val scroll=ScrollView(this).apply {
-   isFillViewport=false
-   isVerticalScrollBarEnabled=false
+  val body=LinearLayout(this).apply {
+   orientation=LinearLayout.HORIZONTAL
+   gravity=Gravity.FILL
   }
-  val rows=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL }
-  scroll.addView(rows,android.view.ViewGroup.LayoutParams(-1,-2))
-  panel.addView(scroll,LinearLayout.LayoutParams(-1,0,1f))
+  val navigation=LinearLayout(this).apply {
+   orientation=LinearLayout.VERTICAL
+   setPadding(dp(10),dp(12),dp(10),dp(12))
+   background=GradientDrawable(GradientDrawable.Orientation.TL_BR,
+    intArrayOf(Color.argb(228,239,248,255),Color.argb(212,215,234,255))).apply {
+     cornerRadius=dp(18).toFloat()
+     setStroke(dp(1),Color.argb(220,255,255,255))
+   }
+  }
+  navigation.addView(textView("设置分类",16f,mutedNavy,true).apply {
+   setPadding(dp(8),0,0,dp(8))
+  },LinearLayout.LayoutParams(-1,dp(34)))
+  val navButtons=mutableListOf<Pair<String,TextView>>()
+  val contentFrame=FrameLayout(this).apply {
+   background=glassCard()
+   clipToPadding=false
+  }
+  body.addView(navigation,LinearLayout.LayoutParams(dp(202),-1).apply { marginEnd=dp(12) })
+  body.addView(contentFrame,LinearLayout.LayoutParams(0,-1,1f))
+  panel.addView(body,LinearLayout.LayoutParams(-1,0,1f).apply {
+   topMargin=dp(8)
+   bottomMargin=dp(8)
+  })
 
-  fun addSettingRow(title:String,symbol:String,height:Int,build:(LinearLayout)->Unit) {
+  val pages=linkedMapOf<String,ScrollView>()
+  fun createPage(key:String,title:String,description:String):LinearLayout {
+   val scroll=ScrollView(this).apply {
+    isFillViewport=true
+    isVerticalScrollBarEnabled=false
+    clipToPadding=false
+   }
+   val page=LinearLayout(this).apply {
+    orientation=LinearLayout.VERTICAL
+    setPadding(dp(22),dp(18),dp(22),dp(18))
+   }
+   page.addView(textView(title,25f,navy,true),LinearLayout.LayoutParams(-1,dp(38)))
+   page.addView(textView(description,14f,mutedNavy),LinearLayout.LayoutParams(-1,dp(30)))
+   scroll.addView(page,android.view.ViewGroup.LayoutParams(-1,-2))
+   contentFrame.addView(scroll,FrameLayout.LayoutParams(-1,-1))
+   pages[key]=scroll
+   return page
+  }
+  fun addSettingRow(rows:LinearLayout,title:String,symbol:String,height:Int,build:(LinearLayout)->Unit) {
    val card=LinearLayout(this).apply {
     orientation=LinearLayout.HORIZONTAL
     gravity=Gravity.CENTER_VERTICAL
@@ -2953,10 +2993,8 @@ class MainActivity: Activity() {
     orientation=LinearLayout.HORIZONTAL
     gravity=Gravity.CENTER_VERTICAL
    }
-   left.addView(SettingsIconView(this,symbol,navy),
-    LinearLayout.LayoutParams(dp(44),-1))
-   left.addView(textView(title,19f,navy,true),
-    LinearLayout.LayoutParams(0,-1,1f))
+   left.addView(SettingsIconView(this,symbol,navy),LinearLayout.LayoutParams(dp(44),-1))
+   left.addView(textView(title,18f,navy,true),LinearLayout.LayoutParams(0,-1,1f))
    card.addView(left,LinearLayout.LayoutParams(dp(205),-1))
    card.addView(View(this).apply { setBackgroundColor(Color.argb(115,45,90,180)) },
     LinearLayout.LayoutParams(dp(1),dp(48)).apply { marginStart=dp(7); marginEnd=dp(14) })
@@ -2967,10 +3005,9 @@ class MainActivity: Activity() {
    card.addView(right,LinearLayout.LayoutParams(0,-1,1f))
    build(right)
    rows.addView(card,LinearLayout.LayoutParams(-1,dp(height)).apply {
-    bottomMargin=dp(5)
+    bottomMargin=dp(9)
    })
   }
-
   fun makeChoiceGroup(options:List<Pair<String,Long>>,initial:Long,onSelect:(Long)->Unit):Pair<LinearLayout,(Long)->Unit> {
    val group=LinearLayout(this).apply {
     orientation=LinearLayout.HORIZONTAL
@@ -2980,18 +3017,21 @@ class MainActivity: Activity() {
    fun applyChoice(value:Long) {
     buttons.forEach { item ->
      val selected=item.first==value
+     val label=options.firstOrNull { it.second==item.first }?.first ?: ""
      item.second.background=roundedBackground(selected,12)
      item.second.setTextColor(if(selected) Color.WHITE else navy)
      item.second.setTypeface(Typeface.DEFAULT,Typeface.BOLD)
-     item.second.text=if(selected) "✓  "+(options.firstOrNull { it.second==item.first }?.first ?: "") else (options.firstOrNull { it.second==item.first }?.first ?: "")
+     item.second.text=if(selected) "✓  "+label else label
     }
     onSelect(value)
    }
    options.forEachIndexed { index,option ->
-    val button=textView(option.first,17f,navy,true).apply {
+    val button=textView(option.first,16f,navy,true).apply {
      gravity=Gravity.CENTER
+     background=roundedBackground(false,12)
      isClickable=true
      isFocusable=true
+     isFocusableInTouchMode=true
      setPadding(dp(4),0,dp(4),0)
     }
     buttons.add(option.second to button)
@@ -3007,20 +3047,63 @@ class MainActivity: Activity() {
   }
 
   var selectedContentMode=currentContentMode.toLong()
-  val contentChoices=makeChoiceGroup(listOf("混合播放" to 0L,"仅视频" to 1L,"仅图片" to 2L),selectedContentMode) {
-   selectedContentMode=it.toInt().toLong()
-  }
-  addSettingRow("播放内容","content",64) { it.addView(contentChoices.first,LinearLayout.LayoutParams(-1,dp(46))) }
-
   var selectedVideoMode=currentVideoMode.toLong()
-  val videoChoices=makeChoiceGroup(listOf("单个循环" to 0L,"顺序循环" to 1L,"随机循环" to 2L),selectedVideoMode) {
-   selectedVideoMode=it.toInt().toLong()
-  }
-  addSettingRow("视频播放模式","repeat",64) { it.addView(videoChoices.first,LinearLayout.LayoutParams(-1,dp(46))) }
-
-  val presetDurations=listOf("5秒" to 5000L,"10秒" to 10000L,"15秒" to 15000L,"30秒" to 30000L,"60秒" to 60000L)
-  var selectedDurationMs=if(presetDurations.any { it.second==currentImageDuration }) currentImageDuration else -1L
+  var selectedDurationMs=if(listOf(5000L,10000L,15000L,30000L,60000L).contains(currentImageDuration)) currentImageDuration else -1L
   var customMinutes=((currentImageDuration+59999L)/60000L).toInt().coerceIn(1,60)
+  val playbackPage=createPage("playback","播放设置","管理播放内容、视频循环方式和播放器音量")
+  val contentChoices=makeChoiceGroup(listOf("混合播放" to 0L,"仅视频" to 1L,"仅图片" to 2L),selectedContentMode) {
+   selectedContentMode=it
+  }
+  addSettingRow(playbackPage,"播放内容","content",68) {
+   it.addView(contentChoices.first,LinearLayout.LayoutParams(-1,dp(46)))
+  }
+  val videoChoices=makeChoiceGroup(listOf("单个循环" to 0L,"顺序循环" to 1L,"随机循环" to 2L),selectedVideoMode) {
+   selectedVideoMode=it
+  }
+  addSettingRow(playbackPage,"视频播放模式","repeat",68) {
+   it.addView(videoChoices.first,LinearLayout.LayoutParams(-1,dp(46)))
+  }
+
+  val volumePercent=if(maxVolume>0) (savedVolume*100/maxVolume).coerceIn(0,100) else 70
+  val volumeLabel=textView(volumePercent.toString()+"%",17f,navy,true).apply { gravity=Gravity.CENTER }
+  val volumeSeek=SeekBar(this).apply {
+   isFocusable=true
+   isFocusableInTouchMode=true
+   max=100
+   progress=volumePercent
+   progressTintList=android.content.res.ColorStateList.valueOf(blue)
+   thumbTintList=android.content.res.ColorStateList.valueOf(Color.WHITE)
+  }
+  installRemoteFocus(volumeSeek)
+  volumeSeek.setOnSeekBarChangeListener(object:SeekBar.OnSeekBarChangeListener {
+   override fun onStartTrackingTouch(seekBar:SeekBar?) {}
+   override fun onStopTrackingTouch(seekBar:SeekBar?) {}
+   override fun onProgressChanged(seekBar:SeekBar?,progress:Int,fromUser:Boolean) {
+    volumeLabel.text=progress.toString()+"%"
+   }
+  })
+  val muteSwitch=Switch(this).apply {
+   isFocusable=true
+   isFocusableInTouchMode=true
+   text="静音"
+   textSize=15f
+   setTextColor(navy)
+   isChecked=savedMuted
+  }
+  installRemoteFocus(muteSwitch)
+  addSettingRow(playbackPage,"音量设置","volume",66) { right ->
+   val line=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER_VERTICAL }
+   line.addView(SettingsIconView(this,"volume",navy),LinearLayout.LayoutParams(dp(42),dp(46)))
+   line.addView(volumeSeek,LinearLayout.LayoutParams(0,dp(46),1f))
+   line.addView(volumeLabel,LinearLayout.LayoutParams(dp(62),dp(46)))
+   line.addView(View(this).apply { setBackgroundColor(Color.argb(115,45,90,180)) },
+    LinearLayout.LayoutParams(dp(1),dp(38)).apply { marginStart=dp(6); marginEnd=dp(8) })
+   line.addView(muteSwitch,LinearLayout.LayoutParams(dp(112),dp(46)))
+   right.addView(line,LinearLayout.LayoutParams(-1,dp(46)))
+  }
+
+  val imagePage=createPage("image","图片设置","设置图片自动轮播的时间间隔")
+  val presetDurations=listOf("5秒" to 5000L,"10秒" to 10000L,"15秒" to 15000L,"30秒" to 30000L,"60秒" to 60000L)
   val durationChoices=makeChoiceGroup(presetDurations,selectedDurationMs) {
    selectedDurationMs=it
   }
@@ -3042,6 +3125,7 @@ class MainActivity: Activity() {
    background=roundedBackground(false,8)
    isClickable=true
    isFocusable=true
+   isFocusableInTouchMode=true
    contentDescription=if(change<0) "减少一分钟" else "增加一分钟"
    installRemoteFocus(this)
    setOnClickListener {
@@ -3053,66 +3137,32 @@ class MainActivity: Activity() {
   }
   val minuteMinus=minuteAdjustButton("−",-1)
   val minutePlus=minuteAdjustButton("+",1)
-  addSettingRow("图片播放设置","image",100) { right ->
+  addSettingRow(imagePage,"图片播放间隔","image",112) { right ->
    right.addView(durationChoices.first,LinearLayout.LayoutParams(-1,dp(46)))
    val customLine=LinearLayout(this).apply {
     orientation=LinearLayout.HORIZONTAL
     gravity=Gravity.CENTER_VERTICAL
-    setPadding(0,dp(2),0,0)
+    setPadding(0,dp(3),0,0)
    }
-   customLine.addView(textView("自定义时间：",16f,navy,true),LinearLayout.LayoutParams(dp(124),dp(36)))
-   customLine.addView(minuteMinus,LinearLayout.LayoutParams(dp(42),dp(36)).apply { marginEnd=dp(7) })
+   customLine.addView(textView("自定义时间：",15f,navy,true),LinearLayout.LayoutParams(dp(112),dp(36)))
+   customLine.addView(minuteMinus,LinearLayout.LayoutParams(dp(40),dp(36)).apply { marginEnd=dp(6) })
    val digits=LinearLayout(this).apply {
     orientation=LinearLayout.HORIZONTAL
     gravity=Gravity.CENTER
-    addView(minuteTens,LinearLayout.LayoutParams(dp(30),dp(36)))
+    addView(minuteTens,LinearLayout.LayoutParams(dp(28),dp(36)))
     addView(View(this@MainActivity).apply { setBackgroundColor(Color.TRANSPARENT) },LinearLayout.LayoutParams(dp(5),dp(1)))
-    addView(minuteOnes,LinearLayout.LayoutParams(dp(30),dp(36)))
+    addView(minuteOnes,LinearLayout.LayoutParams(dp(28),dp(36)))
    }
-   customLine.addView(digits,LinearLayout.LayoutParams(dp(65),dp(36)))
-   customLine.addView(minutePlus,LinearLayout.LayoutParams(dp(42),dp(36)).apply { marginStart=dp(7); marginEnd=dp(9) })
-   customLine.addView(textView("分钟（1–60）",15f,navy),LinearLayout.LayoutParams(dp(124),dp(36)))
+   customLine.addView(digits,LinearLayout.LayoutParams(dp(61),dp(36)))
+   customLine.addView(minutePlus,LinearLayout.LayoutParams(dp(40),dp(36)).apply { marginStart=dp(6); marginEnd=dp(8) })
+   customLine.addView(textView("分钟（1–60）",14f,mutedNavy),LinearLayout.LayoutParams(dp(118),dp(36)))
    right.addView(customLine,LinearLayout.LayoutParams(-1,dp(42)))
   }
 
-  val volumePercent=if(maxVolume>0) (savedVolume*100/maxVolume).coerceIn(0,100) else 70
-  val volumeLabel=textView("$volumePercent%",17f,navy,true).apply { gravity=Gravity.CENTER }
-  val volumeSeek=SeekBar(this).apply {
-   isFocusable=true
-   max=100
-   progress=volumePercent
-   progressTintList=android.content.res.ColorStateList.valueOf(Color.rgb(0,112,245))
-   thumbTintList=android.content.res.ColorStateList.valueOf(Color.WHITE)
-  }
-  installRemoteFocus(volumeSeek)
-  volumeSeek.setOnSeekBarChangeListener(object:SeekBar.OnSeekBarChangeListener {
-   override fun onStartTrackingTouch(seekBar:SeekBar?) {}
-   override fun onStopTrackingTouch(seekBar:SeekBar?) {}
-   override fun onProgressChanged(seekBar:SeekBar?,progress:Int,fromUser:Boolean) {
-    volumeLabel.text="$progress%"
-   }
-  })
-  val muteSwitch=Switch(this).apply {
-   isFocusable=true
-   text="静音"
-   textSize=15f
-   setTextColor(navy)
-   isChecked=savedMuted
-  }
-  installRemoteFocus(muteSwitch)
-  addSettingRow("音量设置","volume",58) { right ->
-   val line=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER_VERTICAL }
-   line.addView(SettingsIconView(this,"volume",navy),LinearLayout.LayoutParams(dp(42),dp(46)))
-   line.addView(volumeSeek,LinearLayout.LayoutParams(0,dp(46),1f))
-   line.addView(volumeLabel,LinearLayout.LayoutParams(dp(62),dp(46)))
-   line.addView(View(this).apply { setBackgroundColor(Color.argb(115,45,90,180)) },
-    LinearLayout.LayoutParams(dp(1),dp(38)).apply { marginStart=dp(6); marginEnd=dp(8) })
-   line.addView(muteSwitch,LinearLayout.LayoutParams(dp(112),dp(46)))
-   right.addView(line,LinearLayout.LayoutParams(-1,dp(46)))
-  }
-
+  val systemPage=createPage("system","系统设置","管理设备启动行为与播放器运行信息")
   val bootSwitch=Switch(this).apply {
    isFocusable=true
+   isFocusableInTouchMode=true
    isEnabled=bootSupported
    alpha=if(bootSupported) 1f else 0.55f
    isChecked=bootEnabled
@@ -3121,21 +3171,75 @@ class MainActivity: Activity() {
    setTextColor(navy)
   }
   installRemoteFocus(bootSwitch)
-  addSettingRow("设备启动","power",62) { right ->
+  addSettingRow(systemPage,"设备启动","power",78) { right ->
    val line=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER_VERTICAL }
    val descriptions=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; gravity=Gravity.CENTER_VERTICAL }
+   descriptions.addView(textView("开机自动启动播放器",17f,navy,true))
    descriptions.addView(textView(
-    if(bootSupported) "开机自动启动播放器" else "开机自动启动仅支持 Android 9 及以上",
-    18f,navy,true
-   ))
-   descriptions.addView(textView(
-    if(bootSupported) "设备重启后自动恢复上次播放设置" else "Android 6 继续支持播放，但不启用开机自动启动",
-    14f,mutedNavy
+    if(bootSupported) "设备重启后自动恢复上次播放设置" else "当前 Android 版本不支持此选项（需 Android 9 及以上）",
+    13f,mutedNavy
    ))
    line.addView(descriptions,LinearLayout.LayoutParams(0,-1,1f))
-   line.addView(bootSwitch,LinearLayout.LayoutParams(dp(78),dp(46)))
-   right.addView(line,LinearLayout.LayoutParams(-1,dp(44)))
+   line.addView(bootSwitch,LinearLayout.LayoutParams(dp(72),dp(46)))
+   right.addView(line,LinearLayout.LayoutParams(-1,dp(48)))
   }
+  val systemInfo=LinearLayout(this).apply {
+   orientation=LinearLayout.VERTICAL
+   setPadding(dp(16),dp(12),dp(16),dp(12))
+   background=glassCard()
+  }
+  systemInfo.addView(textView("设备信息",17f,navy,true),LinearLayout.LayoutParams(-1,dp(28)))
+  systemInfo.addView(textView("Android "+android.os.Build.VERSION.RELEASE+"  ·  API "+android.os.Build.VERSION.SDK_INT,14f,mutedNavy),LinearLayout.LayoutParams(-1,dp(28)))
+  systemInfo.addView(textView("播放器版本 V"+getInstalledVersionName(),14f,mutedNavy),LinearLayout.LayoutParams(-1,dp(28)))
+  systemPage.addView(systemInfo,LinearLayout.LayoutParams(-1,-2).apply { bottomMargin=dp(10) })
+
+  fun addReservedPage(page:LinearLayout,icon:String,title:String,description:String) {
+   val card=LinearLayout(this).apply {
+    orientation=LinearLayout.VERTICAL
+    gravity=Gravity.CENTER
+    setPadding(dp(24),dp(30),dp(24),dp(30))
+    background=glassCard()
+   }
+   card.addView(textView(icon,42f,blue,true).apply { gravity=Gravity.CENTER },LinearLayout.LayoutParams(-1,dp(62)))
+   card.addView(textView(title,21f,navy,true).apply { gravity=Gravity.CENTER },LinearLayout.LayoutParams(-1,dp(42)))
+   card.addView(textView(description,15f,mutedNavy).apply { gravity=Gravity.CENTER },LinearLayout.LayoutParams(-1,dp(58)))
+   page.addView(card,LinearLayout.LayoutParams(-1,dp(210)).apply { topMargin=dp(12) })
+  }
+  val displayPage=createPage("display","显示设置","显示比例、全屏与画面效果的设置入口")
+  addReservedPage(displayPage,"▣","显示设置暂未开放","当前版本保持现有全屏和画面显示方式，后续再逐项增加可用设置。")
+  val calendarPage=createPage("calendar","日历设置","日期、时间与日历显示的设置入口")
+  addReservedPage(calendarPage,"▦","日历设置暂未开放","主页日期和时间继续按设备系统时间显示，暂不改变现有时钟。")
+
+  fun activatePage(key:String) {
+   pages.forEach { entry -> entry.value.visibility=if(entry.key==key) View.VISIBLE else View.GONE }
+   navButtons.forEach { entry ->
+    val selected=entry.first==key
+    entry.second.background=roundedBackground(selected,13)
+    entry.second.setTextColor(if(selected) Color.WHITE else navy)
+   }
+  }
+  val categories=listOf(
+   Triple("image","图片设置","▧"),
+   Triple("system","系统设置","⚙"),
+   Triple("playback","播放设置","▶"),
+   Triple("display","显示设置","▣"),
+   Triple("calendar","日历设置","▦")
+  )
+  categories.forEach { category ->
+   val button=textView(category.third+"   "+category.second,18f,navy,true).apply {
+    gravity=Gravity.CENTER_VERTICAL
+    setPadding(dp(14),0,dp(8),0)
+    background=roundedBackground(false,13)
+    isClickable=true
+    isFocusable=true
+    isFocusableInTouchMode=true
+   }
+   navButtons.add(category.first to button)
+   navigation.addView(button,LinearLayout.LayoutParams(-1,dp(62)).apply { bottomMargin=dp(8) })
+   installRemoteFocus(button)
+   button.setOnClickListener { activatePage(category.first) }
+  }
+  activatePage("playback")
 
   val footer=LinearLayout(this).apply {
    orientation=LinearLayout.HORIZONTAL
@@ -3148,15 +3252,14 @@ class MainActivity: Activity() {
     background=roundedBackground(primary,14)
     isClickable=true
     isFocusable=true
+    isFocusableInTouchMode=true
     installRemoteFocus(this)
     setOnClickListener { action() }
    }
   }
   var dialog:Dialog?=null
   val saveButton=footerButton("保存设置",true) {
-   val durationMs=if(selectedDurationMs==-1L) {
-    customMinutes.toLong()*60000L
-   } else selectedDurationMs
+   val durationMs=if(selectedDurationMs==-1L) customMinutes.toLong()*60000L else selectedDurationMs
    val volume=(volumeSeek.progress*maxVolume/100f).toInt().coerceIn(0,maxVolume)
    val muted=muteSwitch.isChecked
    val autoStart=bootSupported && bootSwitch.isChecked
@@ -3177,7 +3280,7 @@ class MainActivity: Activity() {
    }
    dialog?.dismiss()
    if(items.isNotEmpty()) startCategory(when(selectedContentMode.toInt()) { 1 -> "video"; 2 -> "image"; else -> "all" })
-   else setStatus("播放设置已保存，等待媒体资料",false)
+   else setStatus("设置已保存，等待媒体资料",false)
   }
   val resetButton=footerButton("恢复默认",false) {
    contentChoices.second(0L)
@@ -3196,10 +3299,6 @@ class MainActivity: Activity() {
   footer.addView(cancelButton,LinearLayout.LayoutParams(0,dp(58),1f).apply { marginStart=dp(9) })
   panel.addView(footer,LinearLayout.LayoutParams(-1,dp(66)))
 
-  // Do not use AlertDialog.Builder here: its internal alert content panel can
-  // measure a custom view at WRAP_CONTENT height on Android 6 vendor builds,
-  // leaving the home screen visible below the settings panel. A plain Dialog
-  // gives this root view the complete display bounds directly.
   val settingsDialog=Dialog(this,android.R.style.Theme_Translucent_NoTitleBar_Fullscreen)
   dialog=settingsDialog
   settingsDialog.setContentView(root,FrameLayout.LayoutParams(
@@ -3252,7 +3351,9 @@ class MainActivity: Activity() {
   settingsDialog.setOnDismissListener { applyImmersiveMode() }
   settingsDialog.show()
   settingsDialog.window?.decorView?.post {
-   if(settingsDialog.isShowing) back.requestFocus()
+   if(settingsDialog.isShowing) {
+    (navButtons.firstOrNull { it.first=="playback" }?.second ?: back).requestFocus()
+   }
   }
  }
 
