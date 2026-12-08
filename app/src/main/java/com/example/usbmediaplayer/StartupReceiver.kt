@@ -53,7 +53,7 @@ class StartupReceiver: BroadcastReceiver() {
   }
 
   val prefs=context.getSharedPreferences("player",Context.MODE_PRIVATE)
-  if(isBoot && !prefs.getBoolean("bootAutoStart",true)) {
+  if(isBoot && !prefs.getBoolean("bootAutoStart",false)) {
    record(context,"Boot auto-start is disabled in player settings")
    return
   }
