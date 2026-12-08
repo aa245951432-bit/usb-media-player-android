@@ -717,19 +717,19 @@ class MainActivity: Activity() {
  private fun installRemoteFocus(view:View) {
   if(!view.isFocusable) return
   val focusOutline=GradientDrawable().apply {
-   setColor(Color.argb(28,0,220,255))
-   cornerRadius=dp(20).toFloat()
-   setStroke(dp(4),Color.rgb(0,225,255))
+   setColor(Color.argb(18,0,160,255))
+   cornerRadius=dp(18).toFloat()
+   setStroke(dp(2),Color.rgb(58,174,255))
   }
   view.setOnFocusChangeListener { target,hasFocus ->
    target.foreground=if(hasFocus) focusOutline else null
    target.animate().cancel()
    target.animate()
-    .scaleX(if(hasFocus) 1.035f else 1f)
-    .scaleY(if(hasFocus) 1.035f else 1f)
-    .setDuration(140L)
+    .scaleX(if(hasFocus) 1.018f else 1f)
+    .scaleY(if(hasFocus) 1.018f else 1f)
+    .setDuration(120L)
     .start()
-   target.elevation=dp(if(hasFocus) 12 else 5).toFloat()
+   target.elevation=dp(if(hasFocus) 9 else 5).toFloat()
    target.alpha=if(hasFocus) 1f else 0.96f
   }
  }
@@ -1263,6 +1263,7 @@ class MainActivity: Activity() {
 
  private fun showCalendarMode() {
   if(!::calendarPanel.isInitialized) return
+  getSharedPreferences("player",0).edit().putInt("mode",3).apply()
   playbackGeneration++
   cancelScheduledImageAdvance()
   imagePaused=false
@@ -1773,6 +1774,7 @@ class MainActivity: Activity() {
   }
  }
  private fun togglePlayback() {
+  if(::calendarPanel.isInitialized && calendarPanel.visibility==View.VISIBLE) return
   try {
    if(video.visibility==View.VISIBLE) {
     if(video.isPlaying) video.pause() else video.start()
@@ -3102,7 +3104,7 @@ class MainActivity: Activity() {
    background=glassCard()
    clipToPadding=false
   }
-  body.addView(navigation,LinearLayout.LayoutParams(dp(202),-1).apply { marginEnd=dp(12) })
+  body.addView(navigation,LinearLayout.LayoutParams(dp(188),-1).apply { marginEnd=dp(12) })
   body.addView(contentFrame,LinearLayout.LayoutParams(0,-1,1f))
   panel.addView(body,LinearLayout.LayoutParams(-1,0,1f).apply {
    topMargin=dp(8)
@@ -3299,16 +3301,49 @@ class MainActivity: Activity() {
   }
 
   val systemPage=createPage("system","系统设置","选择开机播放内容并管理设备启动行为")
-  val startupModeChoices=makeChoiceGroup(listOf(
-   "图片播放" to 2L,
-   "视频播放" to 1L,
-   "日历显示" to 3L,
-   "图片＋视频混播" to 0L
-  ),selectedStartupMode) {
-   selectedStartupMode=it
+  val startupModeButtons=mutableListOf<Pair<Long,TextView>>()
+  val startupModeGrid=GridLayout(this).apply {
+   columnCount=2
+   rowCount=2
   }
-  addSettingRow(systemPage,"开机播放模式","content",78) { right ->
-   right.addView(startupModeChoices.first,LinearLayout.LayoutParams(-1,dp(46)))
+  fun applyStartupMode(value:Long) {
+   startupModeButtons.forEach { item ->
+    val selected=item.first==value
+    val optionLabel=when(item.first) {
+     2L -> "图片播放"
+     1L -> "视频播放"
+     3L -> "日历显示"
+     else -> "图片＋视频混播"
+    }
+    item.second.background=roundedBackground(selected,12)
+    item.second.setTextColor(if(selected) Color.WHITE else navy)
+    item.second.text=if(selected) "✓  "+optionLabel else optionLabel
+   }
+   selectedStartupMode=value
+  }
+  listOf("图片播放" to 2L,"视频播放" to 1L,"日历显示" to 3L,"图片＋视频混播" to 0L).forEachIndexed { index,option ->
+   val button=textView(option.first,16f,navy,true).apply {
+    gravity=Gravity.CENTER
+    background=roundedBackground(false,12)
+    isClickable=true
+    isFocusable=true
+    isFocusableInTouchMode=true
+    setPadding(dp(5),0,dp(5),0)
+   }
+   startupModeButtons.add(option.second to button)
+   startupModeGrid.addView(button,GridLayout.LayoutParams(
+    GridLayout.spec(index/2,1f),GridLayout.spec(index%2,1f)
+   ).apply {
+    width=0
+    height=dp(48)
+    setMargins(dp(4),dp(4),dp(4),dp(4))
+   })
+   installRemoteFocus(button)
+   button.setOnClickListener { applyStartupMode(option.second) }
+  }
+  applyStartupMode(selectedStartupMode)
+  addSettingRow(systemPage,"开机播放模式","content",124) { right ->
+   right.addView(startupModeGrid,LinearLayout.LayoutParams(-1,dp(112)))
   }
   val bootSwitch=Switch(this).apply {
    isFocusable=true
@@ -3385,11 +3420,11 @@ class MainActivity: Activity() {
     isFocusableInTouchMode=true
    }
    navButtons.add(category.first to button)
-   navigation.addView(button,LinearLayout.LayoutParams(-1,dp(62)).apply { bottomMargin=dp(8) })
+   navigation.addView(button,LinearLayout.LayoutParams(-1,dp(58)).apply { bottomMargin=dp(7) })
    installRemoteFocus(button)
    button.setOnClickListener { activatePage(category.first) }
   }
-  activatePage("playback")
+  activatePage("system")
 
   val footer=LinearLayout(this).apply {
    orientation=LinearLayout.HORIZONTAL
