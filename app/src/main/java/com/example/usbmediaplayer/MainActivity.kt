@@ -300,10 +300,11 @@ class MainActivity: Activity() {
    when(intent?.action) {
     android.hardware.usb.UsbManager.ACTION_USB_DEVICE_ATTACHED -> {
      setStatus("检测到USB设备，正在识别U盘…",true)
+     scheduleUsbEventMessage(true)
      requestUsbDetectionWithRetry()
     }
     android.hardware.usb.UsbManager.ACTION_USB_DEVICE_DETACHED -> {
-     if(lastUsbPath!=null) clearUsbConnectionSession()
+     clearUsbConnectionSession()
     }
    }
   }
@@ -1202,7 +1203,7 @@ class MainActivity: Activity() {
   categoryButtons.addView(actionTile("播放设置","settings",false){showPlaybackSettings()},LinearLayout.LayoutParams(0,dp(78),1f).apply { marginStart=dp(4) })
   rootPanel.addView(categoryButtons,LinearLayout.LayoutParams(-1,dp(86)))
   buttons=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER; setPadding(0,dp(2),0,dp(2)) }
-  buttons.addView(actionTile("重新扫描U盘","refresh",false) {
+  buttons.addView(actionTile("U盘扫描","refresh",false) {
    val mounted=findMountedUsbRoot()
    if(mounted!=null) scheduleUsbCopy(mounted) else savedUri()?.let { scheduleUsbCopy(it) } ?: setStatus("请重新插入U盘",false)
   },LinearLayout.LayoutParams(0,dp(62),1f).apply { marginStart=dp(140); marginEnd=dp(8) })
@@ -3006,7 +3007,7 @@ class MainActivity: Activity() {
   val currentVideoMode=prefs.getInt("videoPlaybackMode",1).coerceIn(0,2)
   val currentImageDuration=prefs.getLong("imageDurationMs",10000L).coerceIn(1000L,86400000L)
   val bootSupported=android.os.Build.VERSION.SDK_INT>=android.os.Build.VERSION_CODES.P
-  val bootEnabled=bootSupported && prefs.getBoolean("bootAutoStart",true)
+  val bootEnabled=bootSupported && prefs.getBoolean("bootAutoStart",false)
 
   val navy=Color.rgb(12,48,112)
   val mutedNavy=Color.rgb(70,101,151)
@@ -3195,7 +3196,7 @@ class MainActivity: Activity() {
 
   var selectedStartupMode=currentStartupMode.toLong()
   var selectedVideoMode=currentVideoMode.toLong()
-  var selectedDurationMs=if(listOf(5000L,10000L,15000L,30000L,60000L).contains(currentImageDuration)) currentImageDuration else -1L
+  var selectedDurationMs=if(listOf(5000L,10000L,15000L,30000L,60000L,300000L,600000L,900000L).contains(currentImageDuration)) currentImageDuration else -1L
   var customMinutes=((currentImageDuration+59999L)/60000L).toInt().coerceIn(1,60)
   val playbackPage=createPage("playback","播放设置","管理视频循环方式、音量和静音")
   val videoChoices=makeChoiceGroup(listOf("单个循环" to 0L,"顺序循环" to 1L,"随机循环" to 2L),selectedVideoMode) {
@@ -3244,10 +3245,48 @@ class MainActivity: Activity() {
   }
 
   val imagePage=createPage("image","图片设置","设置图片自动轮播的时间间隔")
-  val presetDurations=listOf("5秒" to 5000L,"10秒" to 10000L,"15秒" to 15000L,"30秒" to 30000L,"60秒" to 60000L)
-  val durationChoices=makeChoiceGroup(presetDurations,selectedDurationMs) {
-   selectedDurationMs=it
+  val presetDurations=listOf(
+   "5秒" to 5000L,"10秒" to 10000L,"15秒" to 15000L,
+   "30秒" to 30000L,"60秒 / 1分钟" to 60000L,
+   "5分钟" to 300000L,"10分钟" to 600000L,"15分钟" to 900000L
+  )
+  val durationGrid=GridLayout(this).apply {
+   columnCount=3
+   rowCount=3
   }
+  val durationButtons=mutableListOf<Pair<Long,TextView>>()
+  fun applyDurationChoice(value:Long) {
+   selectedDurationMs=value
+   durationButtons.forEach { item ->
+    val selected=item.first==value
+    val label=presetDurations.firstOrNull { it.second==item.first }?.first ?: ""
+    item.second.background=roundedBackground(selected,10)
+    item.second.setTextColor(if(selected) Color.WHITE else navy)
+    item.second.text=if(selected) "✓  "+label else label
+   }
+  }
+  presetDurations.forEachIndexed { index,option ->
+   val button=textView(option.first,15f,navy,true).apply {
+    gravity=Gravity.CENTER
+    background=roundedBackground(false,10)
+    isClickable=true
+    isFocusable=true
+    isFocusableInTouchMode=true
+    setPadding(dp(3),0,dp(3),0)
+   }
+   durationButtons.add(option.second to button)
+   durationGrid.addView(button,GridLayout.LayoutParams(
+    GridLayout.spec(index/3,1f),GridLayout.spec(index%3,1f)
+   ).apply {
+    width=0
+    height=dp(38)
+    setMargins(dp(4),dp(3),dp(4),dp(3))
+   })
+   installRemoteFocus(button)
+   button.setOnClickListener { applyDurationChoice(option.second) }
+  }
+  applyDurationChoice(selectedDurationMs)
+  val durationChoices=Pair(durationGrid,{value:Long -> applyDurationChoice(value)})
   val minuteTens=textView((customMinutes/10).toString(),17f,navy,true).apply {
    gravity=Gravity.CENTER
    textSize=19f
@@ -3278,8 +3317,8 @@ class MainActivity: Activity() {
   }
   val minuteMinus=minuteAdjustButton("−",-1)
   val minutePlus=minuteAdjustButton("+",1)
-  addSettingRow(imagePage,"图片播放间隔","image",112) { right ->
-   right.addView(durationChoices.first,LinearLayout.LayoutParams(-1,dp(46)))
+  addSettingRow(imagePage,"图片播放间隔","image",184) { right ->
+   right.addView(durationChoices.first,LinearLayout.LayoutParams(-1,dp(126)))
    val customLine=LinearLayout(this).apply {
     orientation=LinearLayout.HORIZONTAL
     gravity=Gravity.CENTER_VERTICAL
@@ -3395,13 +3434,24 @@ class MainActivity: Activity() {
   val calendarPage=createPage("calendar","日历设置","日期、时间与日历显示的设置入口")
   addReservedPage(calendarPage,"▦","日历设置暂未开放","主页日期和时间继续按设备系统时间显示，暂不改变现有时钟。")
 
+  var activeCategoryKey="playback"
   fun activatePage(key:String) {
+   activeCategoryKey=key
    pages.forEach { entry -> entry.value.visibility=if(entry.key==key) View.VISIBLE else View.GONE }
    navButtons.forEach { entry ->
     val selected=entry.first==key
     entry.second.background=roundedBackground(selected,13)
     entry.second.setTextColor(if(selected) Color.WHITE else navy)
    }
+  }
+  fun firstFocusableIn(rootView:View):View? {
+   if(rootView is android.view.ViewGroup) {
+    for(index in 0 until rootView.childCount) {
+     val candidate=firstFocusableIn(rootView.getChildAt(index))
+     if(candidate!=null) return candidate
+    }
+   }
+   return if(rootView.isFocusable && rootView.isEnabled && rootView.visibility==View.VISIBLE) rootView else null
   }
   val categories=listOf(
    Triple("image","图片设置","▧"),
@@ -3424,7 +3474,7 @@ class MainActivity: Activity() {
    installRemoteFocus(button)
    button.setOnClickListener { activatePage(category.first) }
   }
-  activatePage("system")
+  activatePage("playback")
 
   val footer=LinearLayout(this).apply {
    orientation=LinearLayout.HORIZONTAL
@@ -3477,7 +3527,7 @@ class MainActivity: Activity() {
    durationChoices.second(10000L)
    volumeSeek.progress=70
    muteSwitch.isChecked=false
-   bootSwitch.isChecked=bootSupported
+   bootSwitch.isChecked=false
    Toast.makeText(this,"已恢复默认值，点击保存设置生效",Toast.LENGTH_SHORT).show()
   }
   val cancelButton=footerButton("取消",false) { dialog?.dismiss() }
@@ -3536,10 +3586,59 @@ class MainActivity: Activity() {
    }
   }
   settingsDialog.setOnDismissListener { applyImmersiveMode() }
+  settingsDialog.setOnKeyListener { _,keyCode,event ->
+   if(keyCode==android.view.KeyEvent.KEYCODE_BACK || keyCode==android.view.KeyEvent.KEYCODE_ESCAPE) {
+    if(event.action==android.view.KeyEvent.ACTION_DOWN) settingsDialog.dismiss()
+    true
+   } else if(event.action!=android.view.KeyEvent.ACTION_DOWN) {
+    false
+   } else {
+    val focused=settingsDialog.window?.decorView?.findFocus()
+    val navIndex=navButtons.indexOfFirst { it.second===focused }
+    when(keyCode) {
+     android.view.KeyEvent.KEYCODE_DPAD_UP -> {
+      if(navIndex>=0) {
+       navButtons[(navIndex-1).coerceAtLeast(0)].second.requestFocus()
+       true
+      } else false
+     }
+     android.view.KeyEvent.KEYCODE_DPAD_DOWN -> {
+      if(navIndex>=0) {
+       navButtons[(navIndex+1).coerceAtMost(navButtons.lastIndex)].second.requestFocus()
+       true
+      } else false
+     }
+     android.view.KeyEvent.KEYCODE_DPAD_RIGHT -> {
+      if(navIndex>=0) {
+       pages[activeCategoryKey]?.let { firstFocusableIn(it) }?.requestFocus()
+       true
+      } else false
+     }
+     android.view.KeyEvent.KEYCODE_DPAD_LEFT -> {
+      if(navIndex>=0) {
+       true
+      } else if(pages[activeCategoryKey]?.hasFocus()==true) {
+       navButtons.firstOrNull { it.first==activeCategoryKey }?.second?.requestFocus()
+       true
+      } else false
+     }
+     android.view.KeyEvent.KEYCODE_DPAD_CENTER,
+     android.view.KeyEvent.KEYCODE_ENTER,
+     android.view.KeyEvent.KEYCODE_NUMPAD_ENTER,
+     android.view.KeyEvent.KEYCODE_BUTTON_A -> {
+      if(navIndex>=0) {
+       navButtons[navIndex].second.performClick()
+       true
+      } else false
+     }
+     else -> false
+    }
+   }
+  }
   settingsDialog.show()
   settingsDialog.window?.decorView?.post {
    if(settingsDialog.isShowing) {
-    (navButtons.firstOrNull { it.first=="system" }?.second ?: back).requestFocus()
+    (navButtons.firstOrNull { it.first=="playback" }?.second ?: back).requestFocus()
    }
   }
  }
