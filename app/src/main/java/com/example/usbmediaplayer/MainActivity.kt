@@ -234,6 +234,11 @@ class MainActivity: Activity() {
   }
  }
  private lateinit var idlePanel:LinearLayout
+ private lateinit var calendarPanel:LinearLayout
+ private lateinit var calendarMonthLabel:TextView
+ private lateinit var calendarTodayLabel:TextView
+ private lateinit var calendarClockLabel:TextView
+ private val calendarDayCells=mutableListOf<TextView>()
  private lateinit var currentMediaLabel:TextView
  private lateinit var mediaDetailLabel:TextView
  private lateinit var progressLabel:TextView
@@ -283,6 +288,7 @@ class MainActivity: Activity() {
     clockDateView.text=java.text.SimpleDateFormat("yyyy年MM月dd日",java.util.Locale.CHINA).format(now)
     clockWeekdayView.text=java.text.SimpleDateFormat("EEEE",java.util.Locale.CHINA).format(now)
    }
+   updateCalendarDisplay()
    handler.postDelayed(this,30000)
   }
  }
@@ -368,7 +374,8 @@ class MainActivity: Activity() {
 
  private fun isPlaybackVisible():Boolean {
   return (::video.isInitialized && video.visibility==View.VISIBLE) ||
-   (::image.isInitialized && image.visibility==View.VISIBLE)
+   (::image.isInitialized && image.visibility==View.VISIBLE) ||
+   (::calendarPanel.isInitialized && calendarPanel.visibility==View.VISIBLE)
  }
 
  private fun handleHomeConfirm():Boolean {
@@ -1041,6 +1048,77 @@ class MainActivity: Activity() {
   stagePanel.addView(video,FrameLayout.LayoutParams(-1,-1))
   stagePanel.addView(image,FrameLayout.LayoutParams(-1,-1))
   stagePanel.addView(idlePanel,FrameLayout.LayoutParams(-1,-1))
+  calendarPanel=LinearLayout(this).apply {
+   orientation=LinearLayout.VERTICAL
+   gravity=Gravity.CENTER
+   setPadding(dp(54),dp(34),dp(54),dp(34))
+   background=GradientDrawable(GradientDrawable.Orientation.TL_BR,
+    intArrayOf(Color.rgb(231,246,255),Color.rgb(202,226,251),Color.rgb(235,242,255))).apply {
+     setStroke(dp(2),Color.argb(230,255,255,255))
+   }
+   visibility=View.GONE
+  }
+  val calendarHeader=LinearLayout(this).apply {
+   orientation=LinearLayout.HORIZONTAL
+   gravity=Gravity.CENTER_VERTICAL
+  }
+  val calendarTitleColumn=LinearLayout(this).apply {
+   orientation=LinearLayout.VERTICAL
+   gravity=Gravity.CENTER_VERTICAL
+  }
+  calendarMonthLabel=label("",38f,Color.rgb(12,48,112),true).apply {
+   includeFontPadding=false
+  }
+  calendarTodayLabel=label("",19f,Color.rgb(55,91,145),true)
+  calendarTitleColumn.addView(calendarMonthLabel,LinearLayout.LayoutParams(-1,dp(58)))
+  calendarTitleColumn.addView(calendarTodayLabel,LinearLayout.LayoutParams(-1,dp(34)))
+  calendarHeader.addView(calendarTitleColumn,LinearLayout.LayoutParams(0,-1,1f))
+  calendarClockLabel=label("",48f,Color.rgb(0,103,220),true).apply {
+   gravity=Gravity.CENTER
+   includeFontPadding=false
+  }
+  calendarHeader.addView(calendarClockLabel,LinearLayout.LayoutParams(dp(230),dp(72)))
+  calendarPanel.addView(calendarHeader,LinearLayout.LayoutParams(-1,dp(96)))
+  val weekdayGrid=GridLayout(this).apply { columnCount=7; rowCount=1 }
+  listOf("日","一","二","三","四","五","六").forEachIndexed { index,day ->
+   val dayLabel=label(day,18f,Color.rgb(42,84,145),true).apply {
+    gravity=Gravity.CENTER
+    background=GradientDrawable().apply {
+     setColor(Color.argb(90,255,255,255))
+     cornerRadius=dp(10).toFloat()
+    }
+   }
+   weekdayGrid.addView(dayLabel,GridLayout.LayoutParams(
+    GridLayout.spec(0),GridLayout.spec(index,1f)
+   ).apply {
+    width=0
+    height=dp(42)
+    setMargins(dp(3),dp(3),dp(3),dp(3))
+   })
+  }
+  calendarPanel.addView(weekdayGrid,LinearLayout.LayoutParams(-1,dp(48)).apply {
+   topMargin=dp(18)
+  })
+  val calendarGrid=GridLayout(this).apply { columnCount=7; rowCount=6 }
+  repeat(42) { index ->
+   val cell=label("",24f,Color.rgb(20,56,112),true).apply {
+    gravity=Gravity.CENTER
+    includeFontPadding=false
+   }
+   calendarDayCells.add(cell)
+   calendarGrid.addView(cell,GridLayout.LayoutParams(
+    GridLayout.spec(index/7,1f),GridLayout.spec(index%7,1f)
+   ).apply {
+    width=0
+    height=dp(64)
+    setMargins(dp(3),dp(3),dp(3),dp(3))
+   })
+  }
+  calendarPanel.addView(calendarGrid,LinearLayout.LayoutParams(-1,0,1f))
+  calendarPanel.addView(label("日历显示模式 · 日期和时间自动同步设备系统",14f,Color.rgb(67,101,151)).apply {
+   gravity=Gravity.CENTER
+  },LinearLayout.LayoutParams(-1,dp(30)))
+  stagePanel.addView(calendarPanel,FrameLayout.LayoutParams(-1,-1))
   videoControls=LinearLayout(this).apply {
    orientation=LinearLayout.VERTICAL
    setPadding(dp(20),dp(10),dp(20),dp(10))
@@ -1143,6 +1221,62 @@ class MainActivity: Activity() {
   handler.removeCallbacks(clockUpdater)
   handler.post(clockUpdater)
  }
+ private fun updateCalendarDisplay() {
+  if(!::calendarMonthLabel.isInitialized || calendarDayCells.isEmpty()) return
+  val now=java.util.Calendar.getInstance()
+  calendarMonthLabel.text=java.text.SimpleDateFormat("yyyy年MM月",java.util.Locale.CHINA).format(now.time)
+  calendarTodayLabel.text=java.text.SimpleDateFormat("yyyy年MM月dd日  EEEE",java.util.Locale.CHINA).format(now.time)
+  calendarClockLabel.text=java.text.SimpleDateFormat("HH:mm",java.util.Locale.getDefault()).format(now.time)
+  val month=java.util.Calendar.getInstance().apply {
+   set(java.util.Calendar.DAY_OF_MONTH,1)
+   set(java.util.Calendar.HOUR_OF_DAY,0)
+   set(java.util.Calendar.MINUTE,0)
+   set(java.util.Calendar.SECOND,0)
+   set(java.util.Calendar.MILLISECOND,0)
+  }
+  val offset=month.get(java.util.Calendar.DAY_OF_WEEK)-java.util.Calendar.SUNDAY
+  val daysInMonth=month.getActualMaximum(java.util.Calendar.DAY_OF_MONTH)
+  val today=now.get(java.util.Calendar.DAY_OF_MONTH)
+  for(index in calendarDayCells.indices) {
+   val day=index-offset+1
+   val cell=calendarDayCells[index]
+   if(day in 1..daysInMonth) {
+    cell.text=day.toString()
+    val isToday=day==today
+    cell.background=GradientDrawable().apply {
+     cornerRadius=dp(13).toFloat()
+     if(isToday) {
+      setColor(Color.rgb(0,112,230))
+      setStroke(dp(2),Color.WHITE)
+     } else {
+      setColor(Color.argb(112,255,255,255))
+      setStroke(dp(1),Color.argb(180,255,255,255))
+     }
+    }
+    cell.setTextColor(if(isToday) Color.WHITE else Color.rgb(20,56,112))
+   } else {
+    cell.text=""
+    cell.background=null
+   }
+  }
+ }
+
+ private fun showCalendarMode() {
+  if(!::calendarPanel.isInitialized) return
+  playbackGeneration++
+  cancelScheduledImageAdvance()
+  imagePaused=false
+  try { video.stopPlayback() } catch (_:Exception) {}
+  video.visibility=View.GONE
+  image.visibility=View.GONE
+  clearCurrentImage()
+  activeItems.clear()
+  calendarPanel.visibility=View.VISIBLE
+  updateCalendarDisplay()
+  setPlaybackMode(true)
+  setStatus("日历显示模式",true)
+ }
+
  private fun showCurrentMediaInfo() {
   // These optional detail labels are not part of the current home layout.
   // Never let a missing optional view crash the USB-copy -> playback flow.
@@ -1647,7 +1781,7 @@ class MainActivity: Activity() {
     else { cancelScheduledImageAdvance(); imagePaused=true }
    } else if(items.isNotEmpty()) {
     val selected=getSharedPreferences("player",0).getInt("mode",0)
-    startCategory(when(selected) { 1 -> "video"; 2 -> "image"; else -> "all" })
+    startCategory(when(selected) { 1 -> "video"; 2 -> "image"; 3 -> "calendar"; else -> "all" })
    } else setStatus("请先插入U盘",false)
   } catch(e:Exception) {
    setStatus("播放控制暂不可用",false)
@@ -2624,7 +2758,8 @@ class MainActivity: Activity() {
 
  private fun showVideoControls() {
   if(!::videoControls.isInitialized ||
-   ((video.visibility!=View.VISIBLE) && (image.visibility!=View.VISIBLE))) return
+   ((video.visibility!=View.VISIBLE) && (image.visibility!=View.VISIBLE)) ||
+   (::calendarPanel.isInitialized && calendarPanel.visibility==View.VISIBLE)) return
   videoControlProgress.visibility=if(video.visibility==View.VISIBLE) View.VISIBLE else View.GONE
   updatePlaybackControlLabel()
   videoControls.visibility=View.VISIBLE
@@ -2654,6 +2789,7 @@ class MainActivity: Activity() {
    lp.setMargins(0,0,0,0)
    stagePanel.layoutParams=lp
   } else {
+   if(::calendarPanel.isInitialized) calendarPanel.visibility=View.GONE
    hiddenMenuHotspot.visibility=View.GONE
    handler.removeCallbacks(hideVideoControls)
    videoControls.visibility=View.GONE
@@ -2683,6 +2819,7 @@ class MainActivity: Activity() {
 
  private fun returnToMainMenu() {
   playbackGeneration++
+  if(::calendarPanel.isInitialized) calendarPanel.visibility=View.GONE
   cancelScheduledImageAdvance()
   handler.removeCallbacks(hideVideoControls)
   try { video.stopPlayback() } catch (_:Exception) {}
@@ -2720,6 +2857,8 @@ class MainActivity: Activity() {
   if(cached.total==0) {
    updateMediaCounts(0,0)
    android.util.Log.i("UsbPlayer","No cached local media to restore")
+   val startupMode=getSharedPreferences("player",0).getInt("startupPlaybackMode",getSharedPreferences("player",0).getInt("mode",0)).coerceIn(0,3)
+   if(startupMode==3) showCalendarMode()
    return
   }
   android.util.Log.i("UsbPlayer","Restoring cached media after app restart: videos=${cached.videos}, images=${cached.images}, path=${base.absolutePath}")
@@ -2746,7 +2885,13 @@ class MainActivity: Activity() {
   val videoCount=items.count { it.extension.toLowerCase(java.util.Locale.ROOT) in setOf("mp4","m4v","3gp","webm","mkv","avi","mov") }
   val imageCount=items.size-videoCount
   updateMediaCounts(videoCount,imageCount)
-  val selectedMode=getSharedPreferences("player",0).getInt("mode",0)
+  val prefs=getSharedPreferences("player",0)
+  val selectedMode=prefs.getInt("startupPlaybackMode",prefs.getInt("mode",0)).coerceIn(0,3)
+  prefs.edit().putInt("mode",selectedMode).apply()
+  if(selectedMode==3) {
+   showCalendarMode()
+   return
+  }
   val selectedItems=when(selectedMode) {
    1 -> items.filter { it.extension.toLowerCase(java.util.Locale.ROOT) in setOf("mp4","m4v","3gp","webm","mkv","avi","mov") }
    2 -> items.filter { it.extension.toLowerCase(java.util.Locale.ROOT) in setOf("jpg","jpeg","png","bmp","gif","webp") }
@@ -2855,7 +3000,7 @@ class MainActivity: Activity() {
   val maxVolume=audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
   val savedVolume=prefs.getInt("musicVolume",audio.getStreamVolume(AudioManager.STREAM_MUSIC)).coerceIn(0,maxVolume)
   val savedMuted=prefs.getBoolean("muted",false)
-  val currentContentMode=prefs.getInt("mode",0).coerceIn(0,2)
+  val currentStartupMode=prefs.getInt("startupPlaybackMode",prefs.getInt("mode",0)).coerceIn(0,3)
   val currentVideoMode=prefs.getInt("videoPlaybackMode",1).coerceIn(0,2)
   val currentImageDuration=prefs.getLong("imageDurationMs",10000L).coerceIn(1000L,86400000L)
   val bootSupported=android.os.Build.VERSION.SDK_INT>=android.os.Build.VERSION_CODES.P
@@ -3046,17 +3191,11 @@ class MainActivity: Activity() {
    return Pair(group,selector)
   }
 
-  var selectedContentMode=currentContentMode.toLong()
+  var selectedStartupMode=currentStartupMode.toLong()
   var selectedVideoMode=currentVideoMode.toLong()
   var selectedDurationMs=if(listOf(5000L,10000L,15000L,30000L,60000L).contains(currentImageDuration)) currentImageDuration else -1L
   var customMinutes=((currentImageDuration+59999L)/60000L).toInt().coerceIn(1,60)
-  val playbackPage=createPage("playback","播放设置","管理播放内容、视频循环方式和播放器音量")
-  val contentChoices=makeChoiceGroup(listOf("混合播放" to 0L,"仅视频" to 1L,"仅图片" to 2L),selectedContentMode) {
-   selectedContentMode=it
-  }
-  addSettingRow(playbackPage,"播放内容","content",68) {
-   it.addView(contentChoices.first,LinearLayout.LayoutParams(-1,dp(46)))
-  }
+  val playbackPage=createPage("playback","播放设置","管理视频循环方式、音量和静音")
   val videoChoices=makeChoiceGroup(listOf("单个循环" to 0L,"顺序循环" to 1L,"随机循环" to 2L),selectedVideoMode) {
    selectedVideoMode=it
   }
@@ -3159,7 +3298,18 @@ class MainActivity: Activity() {
    right.addView(customLine,LinearLayout.LayoutParams(-1,dp(42)))
   }
 
-  val systemPage=createPage("system","系统设置","管理设备启动行为与播放器运行信息")
+  val systemPage=createPage("system","系统设置","选择开机播放内容并管理设备启动行为")
+  val startupModeChoices=makeChoiceGroup(listOf(
+   "图片播放" to 2L,
+   "视频播放" to 1L,
+   "日历显示" to 3L,
+   "图片＋视频混播" to 0L
+  ),selectedStartupMode) {
+   selectedStartupMode=it
+  }
+  addSettingRow(systemPage,"开机播放模式","content",78) { right ->
+   right.addView(startupModeChoices.first,LinearLayout.LayoutParams(-1,dp(46)))
+  }
   val bootSwitch=Switch(this).apply {
    isFocusable=true
    isFocusableInTouchMode=true
@@ -3263,7 +3413,8 @@ class MainActivity: Activity() {
    val volume=(volumeSeek.progress*maxVolume/100f).toInt().coerceIn(0,maxVolume)
    val muted=muteSwitch.isChecked
    val autoStart=bootSupported && bootSwitch.isChecked
-   prefs.edit().putInt("mode",selectedContentMode.toInt())
+   prefs.edit().putInt("startupPlaybackMode",selectedStartupMode.toInt())
+    .putInt("mode",selectedStartupMode.toInt())
     .putInt("videoPlaybackMode",selectedVideoMode.toInt())
     .putLong("imageDurationMs",durationMs)
     .putInt("musicVolume",volume)
@@ -3279,11 +3430,12 @@ class MainActivity: Activity() {
     android.util.Log.e("UsbPlayer","Unable to update startup setting",e)
    }
    dialog?.dismiss()
-   if(items.isNotEmpty()) startCategory(when(selectedContentMode.toInt()) { 1 -> "video"; 2 -> "image"; else -> "all" })
-   else setStatus("设置已保存，等待媒体资料",false)
+   if(items.isNotEmpty() || selectedStartupMode.toInt()==3) {
+    startCategory(when(selectedStartupMode.toInt()) { 1 -> "video"; 2 -> "image"; 3 -> "calendar"; else -> "all" })
+   } else setStatus("设置已保存，等待媒体资料",false)
   }
   val resetButton=footerButton("恢复默认",false) {
-   contentChoices.second(0L)
+   startupModeChoices.second(0L)
    videoChoices.second(1L)
    customMinutes=1
    updateCustomMinuteDisplay()
@@ -3352,15 +3504,20 @@ class MainActivity: Activity() {
   settingsDialog.show()
   settingsDialog.window?.decorView?.post {
    if(settingsDialog.isShowing) {
-    (navButtons.firstOrNull { it.first=="playback" }?.second ?: back).requestFocus()
+    (navButtons.firstOrNull { it.first=="system" }?.second ?: back).requestFocus()
    }
   }
  }
 
  private fun startCategory(category:String) {
-  val mode=when(category) { "video" -> 1; "image" -> 2; else -> 0 }
+  val mode=when(category) { "video" -> 1; "image" -> 2; "calendar" -> 3; else -> 0 }
   getSharedPreferences("player",0).edit().putInt("mode",mode).apply()
   activeItems.clear()
+  if(category=="calendar") {
+   showCalendarMode()
+   return
+  }
+  calendarPanel.visibility=View.GONE
   when(category) {
    "video" -> activeItems.addAll(items.filter { it.extension.toLowerCase(java.util.Locale.ROOT) in setOf("mp4","m4v","3gp","webm","mkv","avi","mov") })
    "image" -> activeItems.addAll(items.filter { it.extension.toLowerCase(java.util.Locale.ROOT) in setOf("jpg","jpeg","png","bmp","gif","webp") })
@@ -3387,6 +3544,7 @@ class MainActivity: Activity() {
 
  private fun play() {
   if(activeItems.isEmpty()) return
+  if(::calendarPanel.isInitialized) calendarPanel.visibility=View.GONE
   playbackGeneration++
   val generation=playbackGeneration
   cancelScheduledImageAdvance()
