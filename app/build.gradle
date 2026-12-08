@@ -29,8 +29,8 @@ android {
   applicationId 'com.example.usbmediaplayer'
   minSdk 23
   targetSdk 28
-  versionCode 318
-  versionName '1.318' // Startup playback modes and calendar display
+  versionCode 319
+  versionName '1.319' // Settings navigation and image timing presets
  }
  compileOptions {
   sourceCompatibility JavaVersion.VERSION_17
