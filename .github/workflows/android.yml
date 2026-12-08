@@ -34,11 +34,11 @@ jobs:
           gradle-version: '8.2.1'
       - name: Build debug APK
         run: gradle --no-daemon assembleDebug
-      - name: Upload V1.316 APK for user-side testing
+      - name: Upload V1.317 APK for user-side testing
         if: always() && github.ref == 'refs/heads/ui-preview/v1.307'
         uses: actions/upload-artifact@v4
         with:
-          name: usb-media-player-v1.316-apk
+          name: usb-media-player-v1.317-apk
           path: app/build/outputs/apk/debug/app-debug.apk
           retention-days: 14
       - name: Upload APK for standard build branches
