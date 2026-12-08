@@ -29,8 +29,8 @@ android {
   applicationId 'com.example.usbmediaplayer'
   minSdk 23
   targetSdk 28
-  versionCode 312
-  versionName '1.312' // Reliable USB update detection retry
+  versionCode 313
+  versionName '1.313' // Ultra HD light tech home background
  }
  compileOptions {
   sourceCompatibility JavaVersion.VERSION_17
