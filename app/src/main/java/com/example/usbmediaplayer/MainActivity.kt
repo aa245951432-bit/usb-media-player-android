@@ -3470,7 +3470,7 @@ class MainActivity: Activity() {
    } else setStatus("设置已保存，等待媒体资料",false)
   }
   val resetButton=footerButton("恢复默认",false) {
-   startupModeChoices.second(0L)
+   applyStartupMode(0L)
    videoChoices.second(1L)
    customMinutes=1
    updateCustomMinuteDisplay()
