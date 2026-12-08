@@ -1799,7 +1799,7 @@ class MainActivity: Activity() {
     try {
      val root=findMountedUsbRoot()
      val path=if(root==null) null else try { root.canonicalPath } catch (_:Exception) { root.absolutePath }
-     val updateApkPresent=root?.let { File(it,"USB_PLAYER_UPDATE/USB-Media-Player.apk").isFile } ?: false
+     val updateApkPresent=root?.let { File(it,"USB-Media-Player.apk").isFile } ?: false
      val updateCandidate=if(root!=null) findUsbUpdateCandidate(root) else null
      runOnUiThread {
       detectionBusy.set(false)
@@ -1831,7 +1831,7 @@ class MainActivity: Activity() {
       } else {
        if(updateApkPresent) {
         val current=getInstalledVersionName()
-        Toast.makeText(this,"检测到升级文件，但它不是高于当前版本 V$current 且签名匹配的安装包。请放入更高版本的正式APK。",Toast.LENGTH_LONG).show()
+        Toast.makeText(this,"检测到U盘根目录升级文件，但它不是高于当前版本 V$current 且签名匹配的安装包。请放入更高版本的正式APK。",Toast.LENGTH_LONG).show()
         android.util.Log.w("UsbPlayer","USB update APK present but not eligible; installed=$current")
        }
        if(path!=lastUsbPath) scheduleUsbCopy(root)
@@ -1908,7 +1908,7 @@ class MainActivity: Activity() {
     val removable=try { android.os.Build.VERSION.SDK_INT<21 || Environment.isExternalStorageRemovable(root) } catch (_:Exception) { false }
     if(!legacyMount && (!mountedBySystem || !removable)) continue
     // Prefer the removable volume that actually contains the update package.
-    if(File(root,"USB_PLAYER_UPDATE/USB-Media-Player.apk").isFile) return root
+    if(File(root,"USB-Media-Player.apk").isFile) return root
     if(firstMountedRoot==null) firstMountedRoot=root
    } catch (_:Exception) {}
   }
@@ -1916,7 +1916,7 @@ class MainActivity: Activity() {
  }
 
  private fun findUsbUpdateCandidate(root:File):UsbUpdateCandidate? {
-  val apk=File(root,"USB_PLAYER_UPDATE/USB-Media-Player.apk")
+  val apk=File(root,"USB-Media-Player.apk")
   if(!apk.isFile || !apk.canRead() || apk.length()<=0L) return null
   if(apk.length()>200L*1024L*1024L) {
    android.util.Log.w("UsbPlayer","USB update APK is larger than the 200 MB safety limit")
@@ -1998,9 +1998,8 @@ class MainActivity: Activity() {
     val sourceSize=candidate.apkFile.length()
     if(sourceSize<=0L || sourceSize>200L*1024L*1024L) error("升级文件大小异常")
     val updateRoot=File(cacheDir,"usb_updates")
-    val updateDir=File(updateRoot,"USB_PLAYER_UPDATE")
-    if(!updateDir.exists() && !updateDir.mkdirs()) error("无法创建升级缓存目录")
-    val cached=File(updateDir,"USB-Media-Player.apk")
+    if(!updateRoot.exists() && !updateRoot.mkdirs()) error("无法创建升级缓存目录")
+    val cached=File(updateRoot,"USB-Media-Player.apk")
     candidate.apkFile.inputStream().use { input ->
      FileOutputStream(cached).use { output -> input.copyTo(output) }
     }
