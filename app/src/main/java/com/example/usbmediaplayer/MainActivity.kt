@@ -1585,8 +1585,13 @@ class MainActivity: Activity() {
  private fun showAdImage(file:File,generation:Int) {
   if(file.extension.equals("gif",true)) {
    try {
+    val old=currentImageBitmap
     image.setImageURI(Uri.fromFile(file))
     if(image.drawable==null) throw IllegalArgumentException("Android could not decode this GIF image")
+    currentImageBitmap=null
+    if(old!=null && !old.isRecycled) {
+     try { old.recycle() } catch(_:Exception) {}
+    }
     consecutivePlaybackErrors=0
     updatePlaybackControlLabel()
     scheduleImageAdvance(generation)
@@ -3339,15 +3344,16 @@ class MainActivity: Activity() {
   val f=activeItems[index.coerceIn(0,activeItems.lastIndex)]
   val ext=f.extension.toLowerCase(java.util.Locale.ROOT)
   val imageExtensions=setOf("jpg","jpeg","png","bmp","gif","webp")
-  clearCurrentImage()
   if(ext in imageExtensions) {
    try { video.stopPlayback() } catch (_:Exception) {}
    video.visibility=View.GONE
    image.visibility=View.VISIBLE
+   // Keep the previous photo visible while the next image is decoded in the background.
+   // The decoded bitmap replaces it atomically in showAdImage(), preventing a black flash.
    showAdImage(f,generation)
   } else {
    image.visibility=View.GONE
-   image.setImageDrawable(null)
+   clearCurrentImage()
    video.visibility=View.VISIBLE
    video.setOnCompletionListener {
     if(generation==playbackGeneration) advance(generation,false)
