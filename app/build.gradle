@@ -29,8 +29,8 @@ android {
   applicationId 'com.example.usbmediaplayer'
   minSdk 23
   targetSdk 28
-  versionCode 314
-  versionName '1.314' // Seamless image transition
+  versionCode 315
+  versionName '1.315' // USB update APK root-only detection
  }
  compileOptions {
   sourceCompatibility JavaVersion.VERSION_17
