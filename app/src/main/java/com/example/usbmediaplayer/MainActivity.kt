@@ -3318,7 +3318,7 @@ class MainActivity: Activity() {
   val minuteMinus=minuteAdjustButton("−",-1)
   val minutePlus=minuteAdjustButton("+",1)
   addSettingRow(imagePage,"图片播放间隔","image",184) { right ->
-   right.addView(durationChoices.first,LinearLayout.LayoutParams(-1,dp(126)))
+   right.addView(durationChoices.first,LinearLayout.LayoutParams(-1,dp(132)))
    val customLine=LinearLayout(this).apply {
     orientation=LinearLayout.HORIZONTAL
     gravity=Gravity.CENTER_VERTICAL
