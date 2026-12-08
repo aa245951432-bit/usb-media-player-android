@@ -921,22 +921,8 @@ class MainActivity: Activity() {
   }
   rootPanel=LinearLayout(this).apply {
    orientation=LinearLayout.VERTICAL
-   background=try {
-    val encoded=assets.open("home_background.b64").bufferedReader().use { it.readText() }
-    val bytes=android.util.Base64.decode(encoded,android.util.Base64.DEFAULT)
-    val bitmap=BitmapFactory.decodeByteArray(bytes,0,bytes.size)
-    val photo=android.graphics.drawable.BitmapDrawable(resources,bitmap).apply {
-     gravity=Gravity.FILL
-     setFilterBitmap(true)
-     alpha=255
-    }
-    android.graphics.drawable.LayerDrawable(arrayOf<android.graphics.drawable.Drawable>(
-     photo,ColorDrawable(Color.argb(44,245,251,255))
-    ))
-   } catch(e:Exception) {
-    android.util.Log.e("UsbPlayer","Home background image could not be loaded",e)
-    GradientDrawable(GradientDrawable.Orientation.TL_BR,intArrayOf(Color.rgb(203,220,255),Color.rgb(229,225,255),Color.rgb(181,203,255)))
-   }
+   // Resolution-independent light tech wallpaper; keep the home layout and controls unchanged.
+   background=HomeTechBackgroundDrawable()
    setPadding(dp(14),dp(8),dp(14),dp(8))
   }
   headerPanel=LinearLayout(this).apply {
