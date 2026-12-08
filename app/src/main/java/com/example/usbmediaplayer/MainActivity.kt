@@ -2217,67 +2217,46 @@ class MainActivity: Activity() {
   val root=source.canonicalFile
   if(!root.exists() || !root.isDirectory || !root.canRead()) error("U盘根目录不可读取")
   val mediaExt=setOf("mp4","m4v","3gp","webm","mkv","avi","mov","jpg","jpeg","png","bmp","gif","webp")
-  val rootPath=root.canonicalPath.trimEnd(File.separatorChar)
-  val rootPrefix=rootPath+File.separator
-  val pending=java.util.ArrayDeque<File>()
+  val rootPath=root.canonicalPath
+  val children=root.listFiles() ?: error("无法读取U盘根目录")
   val visited=HashSet<String>()
-  pending.addLast(root)
   var totalBytes=0L
   var totalFiles=0
   var unknownSizes=false
-  while(!pending.isEmpty()) {
+  // Root-only policy: inspect files directly inside the selected USB root.
+  // Never descend into child directories or follow links outside the root.
+  for(child in children) {
    checkCopyActive()
-   val directory=pending.removeLast().canonicalFile
-   val path=directory.path
-   if(path!=rootPath && !path.startsWith(rootPrefix)) continue
-   if(!visited.add(path)) continue
-   val children=directory.listFiles() ?: error("无法读取U盘目录："+directory.name)
-   for(child in children) {
-    checkCopyActive()
-    val file=try { child.canonicalFile } catch(_:Exception) { continue }
-    val filePath=file.path
-    if(filePath!=rootPath && !filePath.startsWith(rootPrefix)) continue
-    if(file.isDirectory) pending.addLast(file)
-    else if(file.isFile && file.extension.toLowerCase(java.util.Locale.ROOT) in mediaExt) {
-     totalFiles++
-     val length=file.length()
-     if(length>0L) totalBytes=if(Long.MAX_VALUE-totalBytes<length) Long.MAX_VALUE else totalBytes+length
-     else unknownSizes=true
-    }
-   }
+   val file=try { child.canonicalFile } catch(_:Exception) { continue }
+   if(file.parentFile?.canonicalPath!=rootPath || !file.isFile || !visited.add(file.path)) continue
+   if(file.extension.toLowerCase(java.util.Locale.ROOT) !in mediaExt) continue
+   totalFiles++
+   val length=file.length()
+   if(length>0L) totalBytes=if(Long.MAX_VALUE-totalBytes<length) Long.MAX_VALUE else totalBytes+length
+   else unknownSizes=true
   }
   return CopyPlan(totalBytes,totalFiles,unknownSizes)
  }
 
  private fun inspectDocumentTree(source:DocumentFile):CopyPlan {
   val mediaExt=setOf("mp4","m4v","3gp","webm","mkv","avi","mov","jpg","jpeg","png","bmp","gif","webp")
-  val pending=java.util.ArrayDeque<DocumentFile>()
-  val visited=HashSet<String>()
-  pending.addLast(source)
   var totalBytes=0L
   var totalFiles=0
   var unknownSizes=false
-  while(!pending.isEmpty()) {
+  // SAF-selected directory is treated as the USB root; child folders are ignored.
+  for(file in source.listFiles()) {
    checkCopyActive()
-   val directory=pending.removeLast()
-   if(!visited.add(directory.uri.toString())) continue
-   for(file in directory.listFiles()) {
-    checkCopyActive()
-    if(file.isDirectory) pending.addLast(file)
-    else if(file.isFile) {
-     val name=file.name ?: ""
-     val ext=name.substringAfterLast('.', "").toLowerCase(java.util.Locale.ROOT)
-     if(ext !in mediaExt) continue
-     totalFiles++
-     val length=file.length()
-     if(length>0L) totalBytes=if(Long.MAX_VALUE-totalBytes<length) Long.MAX_VALUE else totalBytes+length
-     else unknownSizes=true
-    }
-   }
+   if(file.isDirectory || !file.isFile) continue
+   val name=file.name ?: continue
+   val ext=name.substringAfterLast('.', "").toLowerCase(java.util.Locale.ROOT)
+   if(ext !in mediaExt) continue
+   totalFiles++
+   val length=file.length()
+   if(length>0L) totalBytes=if(Long.MAX_VALUE-totalBytes<length) Long.MAX_VALUE else totalBytes+length
+   else unknownSizes=true
   }
   return CopyPlan(totalBytes,totalFiles,unknownSizes)
  }
-
  private fun ensureStorageSpace(plan:CopyPlan):Long {
   if(plan.totalFiles<=0) error("U盘中没有找到可复制的视频或图片")
   val available=filesDir.usableSpace.coerceAtLeast(0L)
@@ -2460,50 +2439,30 @@ class MainActivity: Activity() {
   if(!target.exists() && !target.mkdirs()) error("无法创建媒体目录")
   val mediaExt=setOf("mp4","m4v","3gp","webm","mkv","avi","mov","jpg","jpeg","png","bmp","gif","webp")
   val videoExt=setOf("mp4","m4v","3gp","webm","mkv","avi","mov")
-  val rootPath=usbRoot.canonicalPath.trimEnd(File.separatorChar)
-  val rootPrefix=rootPath+File.separator
-  val pending=java.util.ArrayDeque<Pair<File,File>>()
+  val root=usbRoot.canonicalFile
+  val rootPath=root.canonicalPath
+  val children=root.listFiles() ?: error("无法读取U盘根目录")
   val visited=HashSet<String>()
-  pending.addLast(source.canonicalFile to target)
   var videos=0
   var images=0
-
-  // Iterative traversal avoids deep-recursion stack overflows on unusual USB layouts.
-  while(!pending.isEmpty()) {
+  // Copy only supported media files located directly in the USB root.
+  for(child in children) {
    checkCopyActive()
-   val (directory,outDirectory)=pending.removeLast()
-   val canonicalDirectory=directory.canonicalFile
-   val directoryPath=canonicalDirectory.path
-   if(directoryPath!=rootPath && !directoryPath.startsWith(rootPrefix)) continue
-   if(!visited.add(directoryPath)) continue
-   val children=canonicalDirectory.listFiles() ?: error("无法读取U盘目录："+canonicalDirectory.name)
-   for(file in children) {
-    checkCopyActive()
-    val canonical=try { file.canonicalFile } catch(_:Exception) { continue }
-    val path=canonical.path
-    if(path!=rootPath && !path.startsWith(rootPrefix)) continue
-    if(canonical.isDirectory) {
-     val relative=path.removePrefix(rootPrefix)
-     val childOut=File(target,relative)
-     if(!childOut.exists() && !childOut.mkdirs()) error("无法创建子目录："+relative)
-     pending.addLast(canonical to childOut)
-    } else if(canonical.isFile) {
-     val ext=canonical.extension.toLowerCase(java.util.Locale.ROOT)
-     if(ext !in mediaExt) continue
-     val relative=path.removePrefix(rootPrefix)
-     val out=File(target,relative)
-     val parent=out.parentFile
-     if(parent!=null && !parent.exists() && !parent.mkdirs()) error("无法创建媒体目录："+parent.name)
-     canonical.inputStream().buffered().use { input ->
-      FileOutputStream(out).buffered().use { output -> copyStreamWithProgress(input,output,relative,progress) }
-     }
-     if(canonical.lastModified()>0) out.setLastModified(canonical.lastModified())
-     if(ext in videoExt) videos++ else images++
-    }
+   val canonical=try { child.canonicalFile } catch(_:Exception) { continue }
+   if(canonical.parentFile?.canonicalPath!=rootPath || !canonical.isFile || !visited.add(canonical.path)) continue
+   val ext=canonical.extension.toLowerCase(java.util.Locale.ROOT)
+   if(ext !in mediaExt) continue
+   val relative=canonical.name
+   val out=File(target,relative)
+   canonical.inputStream().buffered().use { input ->
+    FileOutputStream(out).buffered().use { output -> copyStreamWithProgress(input,output,relative,progress) }
    }
+   if(canonical.lastModified()>0) out.setLastModified(canonical.lastModified())
+   if(ext in videoExt) videos++ else images++
   }
   return CopyStats(videos,images)
  }
+
  private fun savedUri()=getSharedPreferences("usb",0).getString("tree",null)?.let { Uri.parse(it) }
  private fun chooseUsb() {
   if(pickerOpen) return
@@ -2605,36 +2564,24 @@ class MainActivity: Activity() {
   val videoExt=setOf("mp4","m4v","3gp","webm","mkv","avi","mov")
   if(!dst.exists() && !dst.mkdirs()) error("无法创建媒体目录")
 
-  val pending=java.util.ArrayDeque<Pair<DocumentFile,File>>()
-  val visited=HashSet<String>()
-  pending.addLast(src to dst)
-  while(!pending.isEmpty()) {
+  // SAF-selected directory is the USB root. Ignore all child directories.
+  for(f in src.listFiles()) {
    checkCopyActive()
-   val (directory,outDirectory)=pending.removeLast()
-   if(!visited.add(directory.uri.toString())) continue
-   for(f in directory.listFiles()) {
-    checkCopyActive()
-    val safeName=(f.name ?: "未命名文件").replace("/","_").replace("\\","_")
-    if(f.isDirectory) {
-     val childOut=File(outDirectory,safeName)
-     if(!childOut.exists() && !childOut.mkdirs()) error("无法创建U盘子目录："+safeName)
-     pending.addLast(f to childOut)
-    } else if(f.isFile) {
-     val ext=safeName.substringAfterLast('.', "").toLowerCase(java.util.Locale.ROOT)
-     if(ext !in mediaExt) continue
-     val out=File(outDirectory,safeName)
-     val relative=out.absolutePath.removePrefix(dst.absolutePath+File.separator)
-     val input=contentResolver.openInputStream(f.uri) ?: error("无法读取媒体文件："+safeName)
-     input.use { stream ->
-      FileOutputStream(out).buffered().use { output -> copyStreamWithProgress(stream,output,relative,progress) }
-     }
-     if(f.lastModified()>0) out.setLastModified(f.lastModified())
-     if(ext in videoExt) videos++ else images++
-    }
+   if(f.isDirectory || !f.isFile) continue
+   val safeName=(f.name ?: "未命名文件").replace("/","_").replace("\\","_")
+   val ext=safeName.substringAfterLast('.', "").toLowerCase(java.util.Locale.ROOT)
+   if(ext !in mediaExt) continue
+   val out=File(dst,safeName)
+   val input=contentResolver.openInputStream(f.uri) ?: error("无法读取媒体文件："+safeName)
+   input.use { stream ->
+    FileOutputStream(out).buffered().use { output -> copyStreamWithProgress(stream,output,safeName,progress) }
    }
+   if(f.lastModified()>0) out.setLastModified(f.lastModified())
+   if(ext in videoExt) videos++ else images++
   }
   return CopyStats(videos,images)
  }
+
  private fun updatePlaybackControlLabel() {
   if(!::videoControlPlay.isInitialized) return
   val playing=when {
@@ -2754,8 +2701,10 @@ class MainActivity: Activity() {
   val imageExt=setOf("jpg","jpeg","png","bmp","gif","webp")
   var videos=0
   var images=0
+  // Count only root-level files so stale nested folders from older versions
+  // cannot be treated as part of the current USB media library.
   if(root.exists() && root.isDirectory) {
-   root.walkTopDown().filter { it.isFile }.forEach { file ->
+   root.listFiles()?.filter { it.isFile }?.forEach { file ->
     when(file.extension.toLowerCase(java.util.Locale.ROOT)) {
      in videoExt -> videos++
      in imageExt -> images++
@@ -2787,10 +2736,12 @@ class MainActivity: Activity() {
   val base=File(filesDir,"USB内容")
   val mediaExtensions=setOf("mp4","m4v","3gp","webm","mkv","avi","mov","jpg","jpeg","png","bmp","gif","webp")
   if(base.exists() && base.isDirectory) {
-   base.walkTopDown()
-    .filter { it.isFile && it.extension.toLowerCase(java.util.Locale.ROOT) in mediaExtensions }
-    .sortedBy { it.path.toLowerCase(java.util.Locale.ROOT) }
-    .forEach { items.add(it) }
+   // Only use files copied from the root of the selected USB volume.
+   // Do not recursively include any old or manually created subfolder content.
+   base.listFiles()
+    ?.filter { it.isFile && it.extension.toLowerCase(java.util.Locale.ROOT) in mediaExtensions }
+    ?.sortedBy { it.name.toLowerCase(java.util.Locale.ROOT) }
+    ?.forEach { items.add(it) }
   }
   val videoCount=items.count { it.extension.toLowerCase(java.util.Locale.ROOT) in setOf("mp4","m4v","3gp","webm","mkv","avi","mov") }
   val imageCount=items.size-videoCount
@@ -2827,6 +2778,7 @@ class MainActivity: Activity() {
    play()
   }
  }
+
  private fun getInstalledVersionName():String {
   return try {
    @Suppress("DEPRECATION")
