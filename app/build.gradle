@@ -29,8 +29,8 @@ android {
   applicationId 'com.example.usbmediaplayer'
   minSdk 23
   targetSdk 28
-  versionCode 317
-  versionName '1.317' // Five-category settings center redesign
+  versionCode 318
+  versionName '1.318' // Startup playback modes and calendar display
  }
  compileOptions {
   sourceCompatibility JavaVersion.VERSION_17
