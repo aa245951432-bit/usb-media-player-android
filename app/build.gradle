@@ -29,8 +29,8 @@ android {
   applicationId 'com.example.usbmediaplayer'
   minSdk 23
   targetSdk 28
-  versionCode 316
-  versionName '1.316' // USB media root-only scanning and copying
+  versionCode 317
+  versionName '1.317' // Five-category settings center redesign
  }
  compileOptions {
   sourceCompatibility JavaVersion.VERSION_17
