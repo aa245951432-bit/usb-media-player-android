@@ -320,6 +320,19 @@ class MainActivity: Activity() {
  private lateinit var clockTimeView:TextView
  private lateinit var clockDateView:TextView
  private lateinit var clockWeekdayView:TextView
+ private var activeSettingsWindow:android.view.Window?=null
+ private lateinit var homeCalendarButton:TextView
+ private lateinit var calendarLunarLabel:TextView
+ private lateinit var calendarFooterLabel:TextView
+ private val calendarDayDates=mutableListOf<java.util.Calendar?>()
+ private var calendarDisplayedMonth=java.util.Calendar.getInstance(java.util.TimeZone.getTimeZone("Asia/Shanghai")).apply {
+  set(java.util.Calendar.DAY_OF_MONTH,1)
+  set(java.util.Calendar.HOUR_OF_DAY,0)
+  set(java.util.Calendar.MINUTE,0)
+  set(java.util.Calendar.SECOND,0)
+  set(java.util.Calendar.MILLISECOND,0)
+ }
+ private var calendarSelectedDate=java.util.Calendar.getInstance(java.util.TimeZone.getTimeZone("Asia/Shanghai"))
  private val clockUpdater=object:Runnable {
   override fun run() {
    if(::clockTimeView.isInitialized) {
@@ -450,6 +463,19 @@ class MainActivity: Activity() {
     key==android.view.KeyEvent.KEYCODE_DPAD_DOWN ||
     centerKey || muteKey || key==android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)) {
    android.util.Log.i("UsbPlayer","Remote key received: keyCode=$key scanCode=${event.scanCode} device=${event.device?.name}")
+  }
+
+  val chineseCalendarVisible=playback && ::calendarPanel.isInitialized && calendarPanel.visibility==View.VISIBLE
+  if(chineseCalendarVisible) {
+   val directionKey=key==android.view.KeyEvent.KEYCODE_DPAD_LEFT ||
+    key==android.view.KeyEvent.KEYCODE_DPAD_RIGHT ||
+    key==android.view.KeyEvent.KEYCODE_DPAD_UP ||
+    key==android.view.KeyEvent.KEYCODE_DPAD_DOWN
+   if(event.action==android.view.KeyEvent.ACTION_DOWN && centerKey) {
+    currentFocus?.performClick()
+    return true
+   }
+   if(directionKey) return super.dispatchKeyEvent(event)
   }
 
   if(event.action==android.view.KeyEvent.ACTION_UP) {
@@ -808,6 +834,17 @@ class MainActivity: Activity() {
  private fun handleHomeDirectionalKey(key:Int):Boolean {
   if(!::categoryButtons.isInitialized || !::buttons.isInitialized) return false
   val focused=currentFocus
+  if(::homeCalendarButton.isInitialized && focused===homeCalendarButton) {
+   val target=when(key) {
+    android.view.KeyEvent.KEYCODE_DPAD_LEFT,
+    android.view.KeyEvent.KEYCODE_DPAD_UP -> buttons.getChildAt(0)
+    android.view.KeyEvent.KEYCODE_DPAD_RIGHT -> buttons.getChildAt(1)
+    android.view.KeyEvent.KEYCODE_DPAD_DOWN -> categoryButtons.getChildAt(0)
+    else -> null
+   }
+   target?.requestFocus()
+   return target!=null
+  }
   val topIndex=(0 until categoryButtons.childCount).firstOrNull {
    categoryButtons.getChildAt(it)===focused
   }
@@ -835,6 +872,9 @@ class MainActivity: Activity() {
     if(row==0) {
      row=1
      column=if(column<=1) 0 else 1
+    } else if(::homeCalendarButton.isInitialized && homeCalendarButton.visibility==View.VISIBLE) {
+     homeCalendarButton.requestFocus()
+     return true
     }
    }
    else -> return false
@@ -1035,10 +1075,35 @@ class MainActivity: Activity() {
    imageTintList=android.content.res.ColorStateList.valueOf(Color.rgb(0,105,220))
    scaleType=android.widget.ImageView.ScaleType.FIT_CENTER
   },LinearLayout.LayoutParams(dp(24),dp(24)).apply { marginEnd=dp(9) })
-  statusDot=label("●",20f,Color.rgb(0,255,115),true)
+  statusDot=label("●",16f,Color.rgb(0,255,115),true)
   statusPanel.addView(statusDot)
   info=label("U盘未连接",19f,navy,true)
   statusPanel.addView(info,LinearLayout.LayoutParams(0,-2,1f).apply { marginStart=dp(9) })
+  homeCalendarButton=label("▦",23f,Color.rgb(0,91,190),true).apply {
+   gravity=Gravity.CENTER
+   background=GradientDrawable(GradientDrawable.Orientation.TL_BR,
+    intArrayOf(Color.argb(245,255,255,255),Color.argb(225,220,239,255))).apply {
+     cornerRadius=dp(10).toFloat()
+     setStroke(dp(1),Color.argb(225,255,255,255))
+    }
+   isClickable=true
+   isFocusable=true
+   isFocusableInTouchMode=true
+   contentDescription="打开中国日历"
+   setOnFocusChangeListener { target,hasFocus ->
+    target.foreground=if(hasFocus) GradientDrawable().apply {
+     setColor(Color.argb(16,0,125,235))
+     cornerRadius=dp(10).toFloat()
+     setStroke(dp(2),Color.rgb(58,174,255))
+    } else null
+    target.elevation=dp(if(hasFocus) 5 else 2).toFloat()
+   }
+   setOnClickListener { startCategory("calendar") }
+  }
+  statusPanel.addView(homeCalendarButton,LinearLayout.LayoutParams(dp(42),dp(36)).apply {
+   marginStart=dp(7)
+   marginEnd=dp(12)
+  })
   storageInfoLabel=label("本机存储 -- · 剩余 --",15f,navy,true).apply {
    maxLines=1
    ellipsize=android.text.TextUtils.TruncateAt.END
@@ -1096,10 +1161,11 @@ class MainActivity: Activity() {
   calendarPanel=LinearLayout(this).apply {
    orientation=LinearLayout.VERTICAL
    gravity=Gravity.CENTER
-   setPadding(dp(54),dp(34),dp(54),dp(34))
+   setPadding(dp(30),dp(16),dp(30),dp(16))
    background=GradientDrawable(GradientDrawable.Orientation.TL_BR,
     intArrayOf(Color.rgb(231,246,255),Color.rgb(202,226,251),Color.rgb(235,242,255))).apply {
      setStroke(dp(2),Color.argb(230,255,255,255))
+     cornerRadius=dp(18).toFloat()
    }
    visibility=View.GONE
   }
@@ -1111,22 +1177,73 @@ class MainActivity: Activity() {
    orientation=LinearLayout.VERTICAL
    gravity=Gravity.CENTER_VERTICAL
   }
-  calendarMonthLabel=label("",38f,Color.rgb(12,48,112),true).apply {
+  val monthControls=LinearLayout(this).apply {
+   orientation=LinearLayout.HORIZONTAL
+   gravity=Gravity.CENTER_VERTICAL
+  }
+  fun calendarNavButton(title:String,description:String,width:Int)=label(title,22f,Color.rgb(12,70,145),true).apply {
+   gravity=Gravity.CENTER
+   background=GradientDrawable(GradientDrawable.Orientation.TL_BR,
+    intArrayOf(Color.argb(245,255,255,255),Color.argb(220,220,239,255))).apply {
+     cornerRadius=dp(10).toFloat()
+     setStroke(dp(1),Color.argb(225,255,255,255))
+    }
+   isClickable=true
+   isFocusable=true
+   isFocusableInTouchMode=true
+   contentDescription=description
+   setOnFocusChangeListener { target,hasFocus ->
+    target.elevation=dp(if(hasFocus) 5 else 1).toFloat()
+   }
+   monthControls.addView(this,LinearLayout.LayoutParams(dp(width),dp(40)).apply {
+    marginEnd=dp(6)
+   })
+  }
+  val previousMonthButton=calendarNavButton("‹","上一个月",40).apply {
+   setOnClickListener { shiftCalendarMonth(-1) }
+  }
+  calendarMonthLabel=label("",29f,Color.rgb(12,48,112),true).apply {
+   includeFontPadding=false
+   gravity=Gravity.CENTER_VERTICAL
+  }
+  monthControls.addView(calendarMonthLabel,LinearLayout.LayoutParams(dp(178),dp(42)))
+  val nextMonthButton=calendarNavButton("›","下一个月",40).apply {
+   setOnClickListener { shiftCalendarMonth(1) }
+  }
+  val todayButton=calendarNavButton("今天","返回今天",54).apply {
+   textSize=14f
+   setOnClickListener {
+    val today=java.util.Calendar.getInstance(java.util.TimeZone.getTimeZone("Asia/Shanghai"))
+    calendarSelectedDate=today.clone() as java.util.Calendar
+    calendarDisplayedMonth=(today.clone() as java.util.Calendar).apply {
+     set(java.util.Calendar.DAY_OF_MONTH,1)
+     set(java.util.Calendar.HOUR_OF_DAY,0)
+     set(java.util.Calendar.MINUTE,0)
+     set(java.util.Calendar.SECOND,0)
+     set(java.util.Calendar.MILLISECOND,0)
+    }
+    updateCalendarDisplay()
+   }
+  }
+  calendarTitleColumn.addView(monthControls,LinearLayout.LayoutParams(-1,dp(44)))
+  calendarTodayLabel=label("",16f,Color.rgb(55,91,145),true).apply {
    includeFontPadding=false
   }
-  calendarTodayLabel=label("",19f,Color.rgb(55,91,145),true)
-  calendarTitleColumn.addView(calendarMonthLabel,LinearLayout.LayoutParams(-1,dp(58)))
-  calendarTitleColumn.addView(calendarTodayLabel,LinearLayout.LayoutParams(-1,dp(34)))
+  calendarLunarLabel=label("",16f,Color.rgb(0,104,185),true).apply {
+   includeFontPadding=false
+  }
+  calendarTitleColumn.addView(calendarTodayLabel,LinearLayout.LayoutParams(-1,dp(25)))
+  calendarTitleColumn.addView(calendarLunarLabel,LinearLayout.LayoutParams(-1,dp(27)))
   calendarHeader.addView(calendarTitleColumn,LinearLayout.LayoutParams(0,-1,1f))
-  calendarClockLabel=label("",48f,Color.rgb(0,103,220),true).apply {
+  calendarClockLabel=label("",42f,Color.rgb(0,103,220),true).apply {
    gravity=Gravity.CENTER
    includeFontPadding=false
   }
-  calendarHeader.addView(calendarClockLabel,LinearLayout.LayoutParams(dp(230),dp(72)))
-  calendarPanel.addView(calendarHeader,LinearLayout.LayoutParams(-1,dp(96)))
+  calendarHeader.addView(calendarClockLabel,LinearLayout.LayoutParams(dp(210),dp(70)))
+  calendarPanel.addView(calendarHeader,LinearLayout.LayoutParams(-1,dp(108)))
   val weekdayGrid=GridLayout(this).apply { columnCount=7; rowCount=1 }
   listOf("日","一","二","三","四","五","六").forEachIndexed { index,day ->
-   val dayLabel=label(day,18f,Color.rgb(42,84,145),true).apply {
+   val dayLabel=label(day,17f,Color.rgb(42,84,145),true).apply {
     gravity=Gravity.CENTER
     background=GradientDrawable().apply {
      setColor(Color.argb(90,255,255,255))
@@ -1138,32 +1255,47 @@ class MainActivity: Activity() {
     GridLayout.spec(0),GridLayout.spec(index,1f)
    ).apply {
     width=0
-    height=dp(42)
-    setMargins(dp(3),dp(3),dp(3),dp(3))
+    height=dp(38)
+    setMargins(dp(3),dp(2),dp(3),dp(2))
    })
   }
-  calendarPanel.addView(weekdayGrid,LinearLayout.LayoutParams(-1,dp(48)).apply {
-   topMargin=dp(18)
+  calendarPanel.addView(weekdayGrid,LinearLayout.LayoutParams(-1,dp(42)).apply {
+   topMargin=dp(7)
   })
   val calendarGrid=GridLayout(this).apply { columnCount=7; rowCount=6 }
   repeat(42) { index ->
-   val cell=label("",24f,Color.rgb(20,56,112),true).apply {
+   val cell=label("",17f,Color.rgb(20,56,112),true).apply {
     gravity=Gravity.CENTER
     includeFontPadding=false
+    setPadding(dp(2),dp(2),dp(2),dp(2))
+    isClickable=true
+    isFocusable=true
+    isFocusableInTouchMode=true
+    setOnFocusChangeListener { target,hasFocus ->
+     target.elevation=dp(if(hasFocus) 5 else 0).toFloat()
+    }
+    setOnClickListener {
+     val chosen=calendarDayDates.getOrNull(index) ?: return@setOnClickListener
+     calendarSelectedDate=chosen.clone() as java.util.Calendar
+     updateCalendarDisplay()
+    }
    }
    calendarDayCells.add(cell)
+   calendarDayDates.add(null)
    calendarGrid.addView(cell,GridLayout.LayoutParams(
     GridLayout.spec(index/7,1f),GridLayout.spec(index%7,1f)
    ).apply {
     width=0
-    height=dp(64)
+    height=dp(58)
     setMargins(dp(3),dp(3),dp(3),dp(3))
    })
   }
   calendarPanel.addView(calendarGrid,LinearLayout.LayoutParams(-1,0,1f))
-  calendarPanel.addView(label("日历显示模式 · 日期和时间自动同步设备系统",14f,Color.rgb(67,101,151)).apply {
+  calendarFooterLabel=label("",14f,Color.rgb(67,101,151),true).apply {
    gravity=Gravity.CENTER
-  },LinearLayout.LayoutParams(-1,dp(30)))
+   includeFontPadding=false
+  }
+  calendarPanel.addView(calendarFooterLabel,LinearLayout.LayoutParams(-1,dp(30)))
   stagePanel.addView(calendarPanel,FrameLayout.LayoutParams(-1,-1))
   videoControls=LinearLayout(this).apply {
    orientation=LinearLayout.VERTICAL
@@ -1282,25 +1414,58 @@ class MainActivity: Activity() {
 
  private fun applyDisplayBrightness(percent:Int) {
   val brightness=if(percent<0) WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
-   else percent.coerceIn(10,100)/100f
-  try {
-   val attributes=window.attributes
-   attributes.screenBrightness=brightness
-   window.attributes=attributes
-  } catch(e:Exception) {
-   android.util.Log.w("UsbPlayer","Unable to apply app display brightness",e)
+   else percent.coerceIn(1,100)/100f
+  fun apply(target:android.view.Window?) {
+   if(target==null) return
+   try {
+    val attributes=target.attributes
+    attributes.screenBrightness=brightness
+    target.attributes=attributes
+   } catch(e:Exception) {
+    android.util.Log.w("UsbPlayer","Unable to apply app display brightness to window",e)
+   }
   }
+  apply(window)
+  if(activeSettingsWindow!==window) apply(activeSettingsWindow)
+ }
+
+ private fun shiftCalendarMonth(delta:Int) {
+  val nextMonth=calendarDisplayedMonth.clone() as java.util.Calendar
+  nextMonth.add(java.util.Calendar.MONTH,delta)
+  val wantedDay=calendarSelectedDate.get(java.util.Calendar.DAY_OF_MONTH)
+  nextMonth.set(java.util.Calendar.DAY_OF_MONTH,wantedDay.coerceAtMost(nextMonth.getActualMaximum(java.util.Calendar.DAY_OF_MONTH)))
+  calendarDisplayedMonth=nextMonth
+  calendarSelectedDate=nextMonth.clone() as java.util.Calendar
+  updateCalendarDisplay()
  }
 
  private fun updateCalendarDisplay() {
   if(!::calendarMonthLabel.isInitialized || calendarDayCells.isEmpty()) return
   val prefs=getSharedPreferences("player",0)
-  val now=java.util.Calendar.getInstance()
+  val chinaTimeZone=java.util.TimeZone.getTimeZone("Asia/Shanghai")
+  val now=java.util.Calendar.getInstance(chinaTimeZone)
+  val selected=calendarSelectedDate.clone() as java.util.Calendar
+  val selectedYear=selected.get(java.util.Calendar.YEAR)
+  val selectedMonth=selected.get(java.util.Calendar.MONTH)+1
+  val selectedDay=selected.get(java.util.Calendar.DAY_OF_MONTH)
+  val selectedSolar=com.nlf.calendar.Solar(selectedYear,selectedMonth,selectedDay)
+  val selectedLunar=selectedSolar.lunar
   val datePattern=if(prefs.getInt("calendarDateFormat",0)==1) "yyyy-MM-dd" else "yyyy年MM月dd日"
   val timePattern=if(prefs.getBoolean("calendarTimeFormat24",true)) "HH:mm" else "hh:mm a"
-  calendarMonthLabel.text=java.text.SimpleDateFormat("yyyy年MM月",java.util.Locale.CHINA).format(now.time)
-  calendarTodayLabel.text=java.text.SimpleDateFormat(datePattern+"  EEEE",java.util.Locale.CHINA).format(now.time)
+  calendarMonthLabel.text=java.text.SimpleDateFormat("yyyy年MM月",java.util.Locale.CHINA).format(calendarDisplayedMonth.time)
+  calendarTodayLabel.text="公历 "+java.text.SimpleDateFormat(datePattern+"  EEEE",java.util.Locale.CHINA).format(selected.time)
+  calendarLunarLabel.text="农历"+selectedLunar.yearInChinese+"年"+selectedLunar.monthInChinese+"月"+selectedLunar.dayInChinese+" · "+selectedLunar.yearShengXiao+"年"
   calendarClockLabel.text=java.text.SimpleDateFormat(timePattern,java.util.Locale.getDefault()).format(now.time)
+
+  val selectedEvents=mutableListOf<String>()
+  val selectedTerm=selectedLunar.jieQi
+  if(selectedTerm.isNotEmpty()) selectedEvents.add(selectedTerm)
+  selectedEvents.addAll(selectedLunar.festivals)
+  selectedEvents.addAll(selectedSolar.festivals)
+  selectedEvents.addAll(selectedLunar.otherFestivals)
+  val selectedEventText=selectedEvents.distinct().joinToString(" · ")
+  calendarFooterLabel.text=if(selectedEventText.isNotEmpty()) "节气 / 节日："+selectedEventText else "中国农历 · 二十四节气 · 传统节日"
+
   val weekStart=if(prefs.getInt("calendarWeekStart",java.util.Calendar.SUNDAY)==java.util.Calendar.MONDAY)
    java.util.Calendar.MONDAY else java.util.Calendar.SUNDAY
   val weekdayNames=if(weekStart==java.util.Calendar.MONDAY)
@@ -1308,35 +1473,75 @@ class MainActivity: Activity() {
   calendarWeekdayCells.forEachIndexed { index,cell ->
    if(index<weekdayNames.size) cell.text=weekdayNames[index]
   }
-  val month=java.util.Calendar.getInstance().apply {
-   set(java.util.Calendar.DAY_OF_MONTH,1)
-   set(java.util.Calendar.HOUR_OF_DAY,0)
-   set(java.util.Calendar.MINUTE,0)
-   set(java.util.Calendar.SECOND,0)
-   set(java.util.Calendar.MILLISECOND,0)
-  }
+
+  val month=calendarDisplayedMonth.clone() as java.util.Calendar
+  month.set(java.util.Calendar.DAY_OF_MONTH,1)
+  month.set(java.util.Calendar.HOUR_OF_DAY,0)
+  month.set(java.util.Calendar.MINUTE,0)
+  month.set(java.util.Calendar.SECOND,0)
+  month.set(java.util.Calendar.MILLISECOND,0)
   val offset=(month.get(java.util.Calendar.DAY_OF_WEEK)-weekStart+7)%7
   val daysInMonth=month.getActualMaximum(java.util.Calendar.DAY_OF_MONTH)
-  val today=now.get(java.util.Calendar.DAY_OF_MONTH)
+  val todayYear=now.get(java.util.Calendar.YEAR)
+  val todayMonth=now.get(java.util.Calendar.MONTH)
+  val todayDay=now.get(java.util.Calendar.DAY_OF_MONTH)
+
   for(index in calendarDayCells.indices) {
    val day=index-offset+1
    val cell=calendarDayCells[index]
    if(day in 1..daysInMonth) {
-    cell.text=day.toString()
-    val isToday=day==today
+    val cellDate=month.clone() as java.util.Calendar
+    cellDate.set(java.util.Calendar.DAY_OF_MONTH,day)
+    calendarDayDates[index]=cellDate
+    val cellSolar=com.nlf.calendar.Solar(
+     cellDate.get(java.util.Calendar.YEAR),
+     cellDate.get(java.util.Calendar.MONTH)+1,
+     day
+    )
+    val cellLunar=cellSolar.lunar
+    val events=mutableListOf<String>()
+    if(cellLunar.jieQi.isNotEmpty()) events.add(cellLunar.jieQi)
+    events.addAll(cellLunar.festivals)
+    events.addAll(cellSolar.festivals)
+    events.addAll(cellLunar.otherFestivals)
+    val eventText=events.distinct().firstOrNull().orEmpty()
+    val lowerText=if(eventText.isNotEmpty()) eventText.take(5) else cellLunar.dayInChinese
+    val display=android.text.SpannableString(day.toString()+"\n"+lowerText)
+    val lowerStart=day.toString().length+1
+    if(lowerStart<display.length) {
+     display.setSpan(android.text.style.RelativeSizeSpan(0.58f),lowerStart,display.length,android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+     display.setSpan(android.text.style.ForegroundColorSpan(
+      if(eventText.isNotEmpty()) Color.rgb(0,115,155) else Color.rgb(74,111,160)
+     ),lowerStart,display.length,android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+    }
+    cell.text=display
+    cell.contentDescription="公历"+cellDate.get(java.util.Calendar.YEAR)+"年"+(cellDate.get(java.util.Calendar.MONTH)+1)+"月"+day+"日，农历"+cellLunar.yearInChinese+"年"+cellLunar.monthInChinese+"月"+cellLunar.dayInChinese+(if(eventText.isNotEmpty()) "，"+eventText else "")
+    val isToday=cellDate.get(java.util.Calendar.YEAR)==todayYear &&
+     cellDate.get(java.util.Calendar.MONTH)==todayMonth && day==todayDay
+    val isSelected=selectedYear==cellDate.get(java.util.Calendar.YEAR) &&
+     selectedMonth==cellDate.get(java.util.Calendar.MONTH)+1 && selectedDay==day
     cell.background=GradientDrawable().apply {
-     cornerRadius=dp(13).toFloat()
-     if(isToday) {
-      setColor(Color.rgb(0,112,230))
-      setStroke(dp(2),Color.WHITE)
-     } else {
-      setColor(Color.argb(112,255,255,255))
-      setStroke(dp(1),Color.argb(180,255,255,255))
+     cornerRadius=dp(11).toFloat()
+     when {
+      isSelected -> {
+       setColor(Color.rgb(0,112,230))
+       setStroke(dp(2),Color.WHITE)
+      }
+      isToday -> {
+       setColor(Color.argb(190,255,255,255))
+       setStroke(dp(2),Color.rgb(0,126,220))
+      }
+      else -> {
+       setColor(Color.argb(112,255,255,255))
+       setStroke(dp(1),Color.argb(180,255,255,255))
+      }
      }
     }
-    cell.setTextColor(if(isToday) Color.WHITE else Color.rgb(20,56,112))
+    cell.setTextColor(if(isSelected) Color.WHITE else Color.rgb(20,56,112))
    } else {
+    calendarDayDates[index]=null
     cell.text=""
+    cell.contentDescription=null
     cell.background=null
    }
   }
@@ -1344,6 +1549,15 @@ class MainActivity: Activity() {
 
  private fun showCalendarMode() {
   if(!::calendarPanel.isInitialized) return
+  val today=java.util.Calendar.getInstance(java.util.TimeZone.getTimeZone("Asia/Shanghai"))
+  calendarSelectedDate=today.clone() as java.util.Calendar
+  calendarDisplayedMonth=(today.clone() as java.util.Calendar).apply {
+   set(java.util.Calendar.DAY_OF_MONTH,1)
+   set(java.util.Calendar.HOUR_OF_DAY,0)
+   set(java.util.Calendar.MINUTE,0)
+   set(java.util.Calendar.SECOND,0)
+   set(java.util.Calendar.MILLISECOND,0)
+  }
   getSharedPreferences("player",0).edit().putInt("mode",3).apply()
   playbackGeneration++
   cancelScheduledImageAdvance()
@@ -3097,7 +3311,7 @@ class MainActivity: Activity() {
   val bootSupported=android.os.Build.VERSION.SDK_INT>=android.os.Build.VERSION_CODES.P
   val bootEnabled=bootSupported && prefs.getBoolean("bootAutoStart",false)
   val currentDisplayScaleMode=prefs.getInt("displayScaleMode",1).coerceIn(0,2)
-  val currentBrightnessPercent=prefs.getInt("displayBrightnessPercent",-1).let { if(it<0) -1 else it.coerceIn(10,100) }
+  val currentBrightnessPercent=prefs.getInt("displayBrightnessPercent",-1).let { if(it<0) -1 else it.coerceIn(1,100) }
   val currentCalendarWeekStart=prefs.getInt("calendarWeekStart",java.util.Calendar.SUNDAY)
   val currentCalendarTimeFormat24=prefs.getBoolean("calendarTimeFormat24",true)
   val currentCalendarDateFormat=prefs.getInt("calendarDateFormat",0).coerceIn(0,1)
@@ -3183,6 +3397,8 @@ class MainActivity: Activity() {
   }
   val navigation=LinearLayout(this).apply {
    orientation=LinearLayout.VERTICAL
+   clipChildren=false
+   clipToPadding=false
    setPadding(dp(10),dp(12),dp(10),dp(12))
    background=GradientDrawable(GradientDrawable.Orientation.TL_BR,
     intArrayOf(Color.argb(228,239,248,255),Color.argb(212,215,234,255))).apply {
@@ -3545,7 +3761,7 @@ class MainActivity: Activity() {
   }
   val brightnessSeek=SeekBar(this).apply {
    max=100
-   progress=if(selectedBrightnessPercent<0) 75 else selectedBrightnessPercent
+   progress=if(selectedBrightnessPercent<0) 75 else selectedBrightnessPercent.coerceIn(1,100)
    isEnabled=selectedBrightnessPercent>=0
    isFocusable=true
    isFocusableInTouchMode=true
@@ -3564,17 +3780,25 @@ class MainActivity: Activity() {
   installRemoteFocus(brightnessFollowSwitch)
   installRemoteFocus(brightnessSeek)
   brightnessFollowSwitch.setOnCheckedChangeListener { _,checked ->
-   if(checked) selectedBrightnessPercent=-1
-   else if(selectedBrightnessPercent<0) selectedBrightnessPercent=brightnessSeek.progress.coerceIn(10,100)
+   if(checked) {
+    selectedBrightnessPercent=-1
+    applyDisplayBrightness(-1)
+   } else {
+    if(selectedBrightnessPercent<0) selectedBrightnessPercent=brightnessSeek.progress.coerceIn(1,100)
+    applyDisplayBrightness(selectedBrightnessPercent)
+   }
    updateBrightnessControls()
   }
   brightnessSeek.setOnSeekBarChangeListener(object:SeekBar.OnSeekBarChangeListener {
    override fun onStartTrackingTouch(seekBar:SeekBar?) {}
    override fun onStopTrackingTouch(seekBar:SeekBar?) {}
    override fun onProgressChanged(seekBar:SeekBar?,progress:Int,fromUser:Boolean) {
-    val safeProgress=progress.coerceIn(10,100)
+    val safeProgress=progress.coerceIn(1,100)
     if(fromUser && safeProgress!=progress) brightnessSeek.progress=safeProgress
-    if(!brightnessFollowSwitch.isChecked) selectedBrightnessPercent=safeProgress
+    if(!brightnessFollowSwitch.isChecked) {
+     selectedBrightnessPercent=safeProgress
+     applyDisplayBrightness(safeProgress)
+    }
     updateBrightnessControls()
    }
   })
@@ -3590,8 +3814,8 @@ class MainActivity: Activity() {
    line.addView(brightnessLabel,LinearLayout.LayoutParams(dp(62),dp(46)))
    right.addView(line,LinearLayout.LayoutParams(-1,dp(46)))
   }
-  displayPage.addView(textView("亮度仅作用于播放器显示窗口，不修改设备系统亮度。",13f,mutedNavy),
-   LinearLayout.LayoutParams(-1,dp(34)))
+  displayPage.addView(textView("拖动滑块即可实时预览亮度；保存后自动记住。仅调整播放器窗口，不修改系统亮度。",13f,mutedNavy),
+   LinearLayout.LayoutParams(-1,dp(42)))
 
   val calendarPage=createPage("calendar","日历设置","调整日历星期排列、日期格式和时间显示方式")
   val weekStartChoices=makeChoiceGroup(
@@ -3622,8 +3846,10 @@ class MainActivity: Activity() {
    pages.forEach { entry -> entry.value.visibility=if(entry.key==key) View.VISIBLE else View.GONE }
    navButtons.forEach { entry ->
     val selected=entry.first==key
-    entry.second.background=roundedBackground(selected,13)
+    entry.second.background=roundedBackground(selected,14)
     entry.second.setTextColor(if(selected) Color.WHITE else navy)
+    entry.second.elevation=dp(if(selected) 4 else 1).toFloat()
+    entry.second.alpha=1f
    }
   }
   fun firstFocusableIn(rootView:View):View? {
@@ -3650,10 +3876,13 @@ class MainActivity: Activity() {
     isClickable=true
     isFocusable=true
     isFocusableInTouchMode=true
+    elevation=dp(1).toFloat()
+   }
+   button.setOnFocusChangeListener { target,hasFocus ->
+    target.elevation=dp(if(hasFocus || category.first==activeCategoryKey) 4 else 1).toFloat()
    }
    navButtons.add(category.first to button)
    navigation.addView(button,LinearLayout.LayoutParams(-1,dp(58)).apply { bottomMargin=dp(7) })
-   installRemoteFocus(button)
    button.setOnClickListener { activatePage(category.first) }
   }
   activatePage("playback")
@@ -3675,7 +3904,9 @@ class MainActivity: Activity() {
    }
   }
   var dialog:Dialog?=null
+  var brightnessCommitted=false
   val saveButton=footerButton("保存设置",true) {
+   brightnessCommitted=true
    val durationMs=if(selectedDurationMs==-1L) customMinutes.toLong()*60000L else selectedDurationMs
    val volume=(volumeSeek.progress*maxVolume/100f).toInt().coerceIn(0,maxVolume)
    val muted=muteSwitch.isChecked
@@ -3724,6 +3955,7 @@ class MainActivity: Activity() {
    selectedBrightnessPercent=-1
    brightnessFollowSwitch.isChecked=true
    brightnessSeek.progress=75
+   applyDisplayBrightness(-1)
    updateBrightnessControls()
    weekStartChoices.second(java.util.Calendar.SUNDAY.toLong())
    calendarTimeChoices.second(24L)
@@ -3759,6 +3991,8 @@ class MainActivity: Activity() {
   settingsDialog.setOnShowListener {
    val settingsWindow=settingsDialog.window
    if(settingsWindow!=null) {
+    activeSettingsWindow=settingsWindow
+    applyDisplayBrightness(if(brightnessFollowSwitch.isChecked) -1 else brightnessSeek.progress.coerceIn(1,100))
     settingsWindow.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
     settingsWindow.setGravity(Gravity.CENTER)
     settingsWindow.setDimAmount(0.10f)
@@ -3785,7 +4019,11 @@ class MainActivity: Activity() {
     }
    }
   }
-  settingsDialog.setOnDismissListener { applyImmersiveMode() }
+  settingsDialog.setOnDismissListener {
+   activeSettingsWindow=null
+   if(!brightnessCommitted) applyDisplayBrightness(currentBrightnessPercent)
+   applyImmersiveMode()
+  }
   settingsDialog.setOnKeyListener { _,keyCode,event ->
    if(keyCode==android.view.KeyEvent.KEYCODE_BACK || keyCode==android.view.KeyEvent.KEYCODE_ESCAPE) {
     if(event.action==android.view.KeyEvent.ACTION_DOWN) settingsDialog.dismiss()
