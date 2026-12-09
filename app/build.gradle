@@ -29,8 +29,8 @@ android {
   applicationId 'com.example.usbmediaplayer'
   minSdk 23
   targetSdk 28
-  versionCode 321
-  versionName '1.321' // Live brightness and Chinese lunar calendar
+  versionCode 322
+  versionName '1.322' // Put Chinese calendar shortcut beside USB scan
  }
  compileOptions {
   sourceCompatibility JavaVersion.VERSION_17
