@@ -49,16 +49,27 @@ private class CopyProgressState(val plan:CopyPlan,val sessionId:Int) {
 private class CropVideoView(context:Context):VideoView(context) {
  private var sourceWidth=0
  private var sourceHeight=0
+ private var scaleMode=1
  fun setSourceVideoSize(width:Int,height:Int) {
   sourceWidth=width
   sourceHeight=height
+  requestLayout()
+ }
+ fun setScaleMode(mode:Int) {
+  scaleMode=mode.coerceIn(0,2)
   requestLayout()
  }
  override fun onMeasure(widthMeasureSpec:Int,heightMeasureSpec:Int) {
   val boxW=MeasureSpec.getSize(widthMeasureSpec)
   val boxH=MeasureSpec.getSize(heightMeasureSpec)
   if(sourceWidth>0 && sourceHeight>0 && boxW>0 && boxH>0) {
-   val scale=maxOf(boxW.toFloat()/sourceWidth,boxH.toFloat()/sourceHeight)
+   if(scaleMode==2) {
+    setMeasuredDimension(boxW,boxH)
+    return
+   }
+   val scale=if(scaleMode==0)
+    minOf(boxW.toFloat()/sourceWidth,boxH.toFloat()/sourceHeight)
+   else maxOf(boxW.toFloat()/sourceWidth,boxH.toFloat()/sourceHeight)
    setMeasuredDimension((sourceWidth*scale).toInt(),(sourceHeight*scale).toInt())
   } else {
    setMeasuredDimension(boxW,boxH)
@@ -146,6 +157,34 @@ private class SettingsIconView(context:Context,private val kind:String,private v
     canvas.drawArc(android.graphics.RectF(9f,10f,39f,40f),-48f,276f,false,paint)
     canvas.drawLine(24f,5f,24f,25f,paint)
    }
+   "display" -> {
+    canvas.drawRoundRect(5f,8f,43f,40f,4f,4f,paint)
+    canvas.drawRoundRect(10f,13f,38f,35f,2f,2f,paint)
+    canvas.drawLine(17f,44f,31f,44f,paint)
+    canvas.drawLine(24f,40f,24f,44f,paint)
+   }
+   "brightness" -> {
+    canvas.drawCircle(24f,24f,8f,paint)
+    for(angle in 0..7) {
+     val rad=Math.toRadians((angle*45).toDouble())
+     val x1=24f+(kotlin.math.cos(rad)*14.0).toFloat()
+     val y1=24f+(kotlin.math.sin(rad)*14.0).toFloat()
+     val x2=24f+(kotlin.math.cos(rad)*20.0).toFloat()
+     val y2=24f+(kotlin.math.sin(rad)*20.0).toFloat()
+     canvas.drawLine(x1,y1,x2,y2,paint)
+    }
+   }
+   "calendar" -> {
+    canvas.drawRoundRect(6f,9f,42f,41f,4f,4f,paint)
+    canvas.drawLine(6f,18f,42f,18f,paint)
+    canvas.drawLine(16f,5f,16f,13f,paint)
+    canvas.drawLine(32f,5f,32f,13f,paint)
+    canvas.drawLine(17f,25f,17f,25f,paint)
+    canvas.drawLine(25f,25f,25f,25f,paint)
+    canvas.drawLine(33f,25f,33f,25f,paint)
+    canvas.drawLine(17f,33f,17f,33f,paint)
+    canvas.drawLine(25f,33f,25f,33f,paint)
+   }
    "version" -> {
     canvas.drawCircle(24f,24f,17f,paint)
     val versionPaint=Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -188,7 +227,7 @@ class MainActivity: Activity() {
  private var copyProgressCancelButton:TextView?=null
  private val handler=Handler()
  private lateinit var image:ImageView
- private lateinit var video:VideoView
+ private lateinit var video:CropVideoView
  private lateinit var info:TextView
  private lateinit var count:TextView
  private lateinit var videoCountLabel:TextView
@@ -239,6 +278,7 @@ class MainActivity: Activity() {
  private lateinit var calendarTodayLabel:TextView
  private lateinit var calendarClockLabel:TextView
  private val calendarDayCells=mutableListOf<TextView>()
+ private val calendarWeekdayCells=mutableListOf<TextView>()
  private lateinit var currentMediaLabel:TextView
  private lateinit var mediaDetailLabel:TextView
  private lateinit var progressLabel:TextView
@@ -283,9 +323,12 @@ class MainActivity: Activity() {
  private val clockUpdater=object:Runnable {
   override fun run() {
    if(::clockTimeView.isInitialized) {
+    val prefs=getSharedPreferences("player",0)
     val now=java.util.Date()
-    clockTimeView.text=java.text.SimpleDateFormat("HH:mm",java.util.Locale.getDefault()).format(now)
-    clockDateView.text=java.text.SimpleDateFormat("yyyy年MM月dd日",java.util.Locale.CHINA).format(now)
+    val timePattern=if(prefs.getBoolean("calendarTimeFormat24",true)) "HH:mm" else "hh:mm a"
+    val datePattern=if(prefs.getInt("calendarDateFormat",0)==1) "yyyy-MM-dd" else "yyyy年MM月dd日"
+    clockTimeView.text=java.text.SimpleDateFormat(timePattern,java.util.Locale.getDefault()).format(now)
+    clockDateView.text=java.text.SimpleDateFormat(datePattern,java.util.Locale.CHINA).format(now)
     clockWeekdayView.text=java.text.SimpleDateFormat("EEEE",java.util.Locale.CHINA).format(now)
    }
    updateCalendarDisplay()
@@ -1035,9 +1078,10 @@ class MainActivity: Activity() {
   }
   image=ImageView(this).apply { scaleType=ImageView.ScaleType.CENTER_CROP; visibility=View.GONE }
   video=CropVideoView(this).apply {
-   // Match V1.170: keep the original SurfaceView inside the home-page stage.
+   // Keep the original SurfaceView renderer and default to the existing fill-screen crop behavior.
    visibility=View.GONE
   }
+  applyDisplayScaleMode(getSharedPreferences("player",0).getInt("displayScaleMode",1))
   // Empty transparent placeholder: keep the home layout spacing without
   // displaying the planned future-feature icon, title, or explanatory text.
   idlePanel=LinearLayout(this).apply {
@@ -1046,7 +1090,7 @@ class MainActivity: Activity() {
    background=ColorDrawable(Color.TRANSPARENT)
    setPadding(0,0,0,0)
   }
-  stagePanel.addView(video,FrameLayout.LayoutParams(-1,-1))
+  stagePanel.addView(video,FrameLayout.LayoutParams(-1,-1,Gravity.CENTER))
   stagePanel.addView(image,FrameLayout.LayoutParams(-1,-1))
   stagePanel.addView(idlePanel,FrameLayout.LayoutParams(-1,-1))
   calendarPanel=LinearLayout(this).apply {
@@ -1089,6 +1133,7 @@ class MainActivity: Activity() {
      cornerRadius=dp(10).toFloat()
     }
    }
+   calendarWeekdayCells.add(dayLabel)
    weekdayGrid.addView(dayLabel,GridLayout.LayoutParams(
     GridLayout.spec(0),GridLayout.spec(index,1f)
    ).apply {
@@ -1216,18 +1261,53 @@ class MainActivity: Activity() {
    bottomMargin=dp(2)
   })
   setContentView(rootPanel)
+  applyDisplayBrightness(getSharedPreferences("player",0).getInt("displayBrightnessPercent",-1))
   focusHomeStart()
   handler.removeCallbacks(progressUpdater)
   handler.post(progressUpdater)
   handler.removeCallbacks(clockUpdater)
   handler.post(clockUpdater)
  }
+ private fun applyDisplayScaleMode(mode:Int) {
+  val safeMode=mode.coerceIn(0,2)
+  if(::image.isInitialized) {
+   image.scaleType=when(safeMode) {
+    0 -> ImageView.ScaleType.FIT_CENTER
+    2 -> ImageView.ScaleType.FIT_XY
+    else -> ImageView.ScaleType.CENTER_CROP
+   }
+  }
+  if(::video.isInitialized) video.setScaleMode(safeMode)
+ }
+
+ private fun applyDisplayBrightness(percent:Int) {
+  val brightness=if(percent<0) WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+   else percent.coerceIn(10,100)/100f
+  try {
+   val attributes=window.attributes
+   attributes.screenBrightness=brightness
+   window.attributes=attributes
+  } catch(e:Exception) {
+   android.util.Log.w("UsbPlayer","Unable to apply app display brightness",e)
+  }
+ }
+
  private fun updateCalendarDisplay() {
   if(!::calendarMonthLabel.isInitialized || calendarDayCells.isEmpty()) return
+  val prefs=getSharedPreferences("player",0)
   val now=java.util.Calendar.getInstance()
+  val datePattern=if(prefs.getInt("calendarDateFormat",0)==1) "yyyy-MM-dd" else "yyyy年MM月dd日"
+  val timePattern=if(prefs.getBoolean("calendarTimeFormat24",true)) "HH:mm" else "hh:mm a"
   calendarMonthLabel.text=java.text.SimpleDateFormat("yyyy年MM月",java.util.Locale.CHINA).format(now.time)
-  calendarTodayLabel.text=java.text.SimpleDateFormat("yyyy年MM月dd日  EEEE",java.util.Locale.CHINA).format(now.time)
-  calendarClockLabel.text=java.text.SimpleDateFormat("HH:mm",java.util.Locale.getDefault()).format(now.time)
+  calendarTodayLabel.text=java.text.SimpleDateFormat(datePattern+"  EEEE",java.util.Locale.CHINA).format(now.time)
+  calendarClockLabel.text=java.text.SimpleDateFormat(timePattern,java.util.Locale.getDefault()).format(now.time)
+  val weekStart=if(prefs.getInt("calendarWeekStart",java.util.Calendar.SUNDAY)==java.util.Calendar.MONDAY)
+   java.util.Calendar.MONDAY else java.util.Calendar.SUNDAY
+  val weekdayNames=if(weekStart==java.util.Calendar.MONDAY)
+   listOf("一","二","三","四","五","六","日") else listOf("日","一","二","三","四","五","六")
+  calendarWeekdayCells.forEachIndexed { index,cell ->
+   if(index<weekdayNames.size) cell.text=weekdayNames[index]
+  }
   val month=java.util.Calendar.getInstance().apply {
    set(java.util.Calendar.DAY_OF_MONTH,1)
    set(java.util.Calendar.HOUR_OF_DAY,0)
@@ -1235,7 +1315,7 @@ class MainActivity: Activity() {
    set(java.util.Calendar.SECOND,0)
    set(java.util.Calendar.MILLISECOND,0)
   }
-  val offset=month.get(java.util.Calendar.DAY_OF_WEEK)-java.util.Calendar.SUNDAY
+  val offset=(month.get(java.util.Calendar.DAY_OF_WEEK)-weekStart+7)%7
   val daysInMonth=month.getActualMaximum(java.util.Calendar.DAY_OF_MONTH)
   val today=now.get(java.util.Calendar.DAY_OF_MONTH)
   for(index in calendarDayCells.indices) {
@@ -2009,7 +2089,11 @@ class MainActivity: Activity() {
     if(f.isDirectory && f.name!="emulated" && f.name!="self") candidates[f.absolutePath]=f
    }
   } catch (_:Exception) {}
-  val extra=listOf("/mnt/usb_storage","/mnt/udisk","/mnt/usb","/mnt/media_rw")
+  val extra=listOf(
+   "/mnt/usb_storage","/mnt/udisk","/mnt/usb","/mnt/media_rw",
+   "/mnt/extsd","/mnt/external_sd","/mnt/sdcard1","/mnt/sdcard2",
+   "/storage/sdcard1","/storage/extSdCard","/storage/external_SD"
+  )
   for(p in extra) {
    val f=File(p)
    if(f.isDirectory) {
@@ -2035,6 +2119,7 @@ class MainActivity: Activity() {
   } catch (_:Exception) {}
 
   var firstMountedRoot:File?=null
+  var preferredUsbRoot:File?=null
   for(root in candidates.values) {
    try {
     val path=root.canonicalPath
@@ -2046,10 +2131,13 @@ class MainActivity: Activity() {
     if(!legacyMount && (!mountedBySystem || !removable)) continue
     // Prefer the removable volume that actually contains the update package.
     if(File(root,"USB-Media-Player.apk").isFile) return root
+    val lowerPath=path.toLowerCase(java.util.Locale.ROOT)
+    val looksLikeUsb=lowerPath.contains("usb") || lowerPath.contains("udisk")
+    if(looksLikeUsb && preferredUsbRoot==null) preferredUsbRoot=root
     if(firstMountedRoot==null) firstMountedRoot=root
    } catch (_:Exception) {}
   }
-  return firstMountedRoot
+  return preferredUsbRoot ?: firstMountedRoot
  }
 
  private fun findUsbUpdateCandidate(root:File):UsbUpdateCandidate? {
@@ -3008,6 +3096,11 @@ class MainActivity: Activity() {
   val currentImageDuration=prefs.getLong("imageDurationMs",10000L).coerceIn(1000L,86400000L)
   val bootSupported=android.os.Build.VERSION.SDK_INT>=android.os.Build.VERSION_CODES.P
   val bootEnabled=bootSupported && prefs.getBoolean("bootAutoStart",false)
+  val currentDisplayScaleMode=prefs.getInt("displayScaleMode",1).coerceIn(0,2)
+  val currentBrightnessPercent=prefs.getInt("displayBrightnessPercent",-1).let { if(it<0) -1 else it.coerceIn(10,100) }
+  val currentCalendarWeekStart=prefs.getInt("calendarWeekStart",java.util.Calendar.SUNDAY)
+  val currentCalendarTimeFormat24=prefs.getBoolean("calendarTimeFormat24",true)
+  val currentCalendarDateFormat=prefs.getInt("calendarDateFormat",0).coerceIn(0,1)
 
   val navy=Color.rgb(12,48,112)
   val mutedNavy=Color.rgb(70,101,151)
@@ -3198,6 +3291,11 @@ class MainActivity: Activity() {
   var selectedVideoMode=currentVideoMode.toLong()
   var selectedDurationMs=if(listOf(5000L,10000L,15000L,30000L,60000L,300000L,600000L,900000L).contains(currentImageDuration)) currentImageDuration else -1L
   var customMinutes=((currentImageDuration+59999L)/60000L).toInt().coerceIn(1,60)
+  var selectedDisplayScaleMode=currentDisplayScaleMode.toLong()
+  var selectedBrightnessPercent=currentBrightnessPercent
+  var selectedCalendarWeekStart=if(currentCalendarWeekStart==java.util.Calendar.MONDAY) java.util.Calendar.MONDAY.toLong() else java.util.Calendar.SUNDAY.toLong()
+  var selectedCalendarTimeFormat24=currentCalendarTimeFormat24
+  var selectedCalendarDateFormat=currentCalendarDateFormat.toLong()
   val playbackPage=createPage("playback","播放设置","管理视频循环方式、音量和静音")
   val videoChoices=makeChoiceGroup(listOf("单个循环" to 0L,"顺序循环" to 1L,"随机循环" to 2L),selectedVideoMode) {
    selectedVideoMode=it
@@ -3429,10 +3527,92 @@ class MainActivity: Activity() {
    card.addView(textView(description,15f,mutedNavy).apply { gravity=Gravity.CENTER },LinearLayout.LayoutParams(-1,dp(58)))
    page.addView(card,LinearLayout.LayoutParams(-1,dp(210)).apply { topMargin=dp(12) })
   }
-  val displayPage=createPage("display","显示设置","显示比例、全屏与画面效果的设置入口")
-  addReservedPage(displayPage,"▣","显示设置暂未开放","当前版本保持现有全屏和画面显示方式，后续再逐项增加可用设置。")
-  val calendarPage=createPage("calendar","日历设置","日期、时间与日历显示的设置入口")
-  addReservedPage(calendarPage,"▦","日历设置暂未开放","主页日期和时间继续按设备系统时间显示，暂不改变现有时钟。")
+  val displayPage=createPage("display","显示设置","调整视频和图片画面比例，以及播放器窗口亮度")
+  val displayScaleChoices=makeChoiceGroup(
+   listOf("完整显示" to 0L,"填充屏幕" to 1L,"拉伸铺满" to 2L),
+   selectedDisplayScaleMode
+  ) { selectedDisplayScaleMode=it }
+  addSettingRow(displayPage,"画面显示方式","display",68) { right ->
+   right.addView(displayScaleChoices.first,LinearLayout.LayoutParams(-1,dp(46)))
+  }
+  val brightnessFollowSwitch=Switch(this).apply {
+   text="跟随系统"
+   textSize=15f
+   setTextColor(navy)
+   isFocusable=true
+   isFocusableInTouchMode=true
+   isChecked=selectedBrightnessPercent<0
+  }
+  val brightnessSeek=SeekBar(this).apply {
+   max=100
+   progress=if(selectedBrightnessPercent<0) 75 else selectedBrightnessPercent
+   isEnabled=selectedBrightnessPercent>=0
+   isFocusable=true
+   isFocusableInTouchMode=true
+   progressTintList=android.content.res.ColorStateList.valueOf(blue)
+   thumbTintList=android.content.res.ColorStateList.valueOf(Color.WHITE)
+  }
+  val brightnessLabel=textView(
+   if(selectedBrightnessPercent<0) "系统" else selectedBrightnessPercent.toString()+"%",
+   15f,navy,true
+  ).apply { gravity=Gravity.CENTER }
+  fun updateBrightnessControls() {
+   val follows=brightnessFollowSwitch.isChecked
+   brightnessSeek.isEnabled=!follows
+   brightnessLabel.text=if(follows) "系统" else brightnessSeek.progress.coerceIn(10,100).toString()+"%"
+  }
+  installRemoteFocus(brightnessFollowSwitch)
+  installRemoteFocus(brightnessSeek)
+  brightnessFollowSwitch.setOnCheckedChangeListener { _,checked ->
+   if(checked) selectedBrightnessPercent=-1
+   else if(selectedBrightnessPercent<0) selectedBrightnessPercent=brightnessSeek.progress.coerceIn(10,100)
+   updateBrightnessControls()
+  }
+  brightnessSeek.setOnSeekBarChangeListener(object:SeekBar.OnSeekBarChangeListener {
+   override fun onStartTrackingTouch(seekBar:SeekBar?) {}
+   override fun onStopTrackingTouch(seekBar:SeekBar?) {}
+   override fun onProgressChanged(seekBar:SeekBar?,progress:Int,fromUser:Boolean) {
+    if(!brightnessFollowSwitch.isChecked) selectedBrightnessPercent=progress.coerceIn(10,100)
+    updateBrightnessControls()
+   }
+  })
+  addSettingRow(displayPage,"亮度来源","brightness",62) { right ->
+   right.addView(brightnessFollowSwitch,LinearLayout.LayoutParams(-1,dp(44)))
+  }
+  addSettingRow(displayPage,"自定义亮度","brightness",68) { right ->
+   val line=LinearLayout(this).apply {
+    orientation=LinearLayout.HORIZONTAL
+    gravity=Gravity.CENTER_VERTICAL
+   }
+   line.addView(brightnessSeek,LinearLayout.LayoutParams(0,dp(46),1f))
+   line.addView(brightnessLabel,LinearLayout.LayoutParams(dp(62),dp(46)))
+   right.addView(line,LinearLayout.LayoutParams(-1,dp(46)))
+  }
+  displayPage.addView(textView("亮度仅作用于播放器显示窗口，不修改设备系统亮度。",13f,mutedNavy),
+   LinearLayout.LayoutParams(-1,dp(34)))
+
+  val calendarPage=createPage("calendar","日历设置","调整日历星期排列、日期格式和时间显示方式")
+  val weekStartChoices=makeChoiceGroup(
+   listOf("周日开始" to java.util.Calendar.SUNDAY.toLong(),"周一开始" to java.util.Calendar.MONDAY.toLong()),
+   selectedCalendarWeekStart
+  ) { selectedCalendarWeekStart=it }
+  addSettingRow(calendarPage,"每周起始日","calendar",68) { right ->
+   right.addView(weekStartChoices.first,LinearLayout.LayoutParams(-1,dp(46)))
+  }
+  val calendarTimeChoices=makeChoiceGroup(
+   listOf("24小时制" to 24L,"12小时制" to 12L),
+   if(selectedCalendarTimeFormat24) 24L else 12L
+  ) { selectedCalendarTimeFormat24=it==24L }
+  addSettingRow(calendarPage,"时间显示","calendar",68) { right ->
+   right.addView(calendarTimeChoices.first,LinearLayout.LayoutParams(-1,dp(46)))
+  }
+  val calendarDateChoices=makeChoiceGroup(
+   listOf("中文日期" to 0L,"年-月-日" to 1L),
+   selectedCalendarDateFormat
+  ) { selectedCalendarDateFormat=it }
+  addSettingRow(calendarPage,"日期格式","calendar",68) { right ->
+   right.addView(calendarDateChoices.first,LinearLayout.LayoutParams(-1,dp(46)))
+  }
 
   var activeCategoryKey="playback"
   fun activatePage(key:String) {
@@ -3504,8 +3684,18 @@ class MainActivity: Activity() {
     .putLong("imageDurationMs",durationMs)
     .putInt("musicVolume",volume)
     .putBoolean("muted",muted)
-    .putBoolean("bootAutoStart",autoStart).apply()
+    .putBoolean("bootAutoStart",autoStart)
+    .putInt("displayScaleMode",selectedDisplayScaleMode.toInt())
+    .putInt("displayBrightnessPercent",if(brightnessFollowSwitch.isChecked) -1 else selectedBrightnessPercent.coerceIn(10,100))
+    .putInt("calendarWeekStart",selectedCalendarWeekStart.toInt())
+    .putBoolean("calendarTimeFormat24",selectedCalendarTimeFormat24)
+    .putInt("calendarDateFormat",selectedCalendarDateFormat.toInt()).apply()
    applyAudioSettings(volume,muted)
+   applyDisplayScaleMode(selectedDisplayScaleMode.toInt())
+   applyDisplayBrightness(if(brightnessFollowSwitch.isChecked) -1 else selectedBrightnessPercent.coerceIn(10,100))
+   handler.removeCallbacks(clockUpdater)
+   handler.post(clockUpdater)
+   updateCalendarDisplay()
    try {
     val component=android.content.ComponentName(this,StartupReceiver::class.java)
     packageManager.setComponentEnabledSetting(component,
@@ -3528,6 +3718,14 @@ class MainActivity: Activity() {
    volumeSeek.progress=70
    muteSwitch.isChecked=false
    bootSwitch.isChecked=false
+   displayScaleChoices.second(1L)
+   selectedBrightnessPercent=-1
+   brightnessFollowSwitch.isChecked=true
+   brightnessSeek.progress=75
+   updateBrightnessControls()
+   weekStartChoices.second(java.util.Calendar.SUNDAY.toLong())
+   calendarTimeChoices.second(24L)
+   calendarDateChoices.second(0L)
    Toast.makeText(this,"已恢复默认值，点击保存设置生效",Toast.LENGTH_SHORT).show()
   }
   val cancelButton=footerButton("取消",false) { dialog?.dismiss() }
