@@ -2134,6 +2134,9 @@ class MainActivity: Activity() {
    } catch(e:OutOfMemoryError) {
     android.util.Log.w("UsbPlayer","Swipe preview decode ran out of memory; reducing preview resolution: "+file.name,e)
     sample*=2
+   } catch(e:Exception) {
+    android.util.Log.w("UsbPlayer","Swipe preview decode failed: "+file.name,e)
+    return null
    }
   }
   return null
@@ -2243,7 +2246,8 @@ class MainActivity: Activity() {
   if(generation!=playbackGeneration || activeItems.size<2) return false
   val targetIndex=if(direction>0) (index+1)%activeItems.size else (index-1+activeItems.size)%activeItems.size
   val preview=if(direction>0) swipeNextBitmap else swipePreviousBitmap
-  if(targetIndex==index || preview==null || preview.isRecycled ||
+  val cachedIndex=if(direction>0) swipeNextIndex else swipePreviousIndex
+  if(targetIndex==index || cachedIndex!=targetIndex || preview==null || preview.isRecycled ||
    !isSwipeImageFile(activeItems[targetIndex])) return false
   val width=(stagePanel.width.takeIf { it>0 } ?: image.width).toFloat().coerceAtLeast(1f)
   val exitX=if(direction>0) -width else width
@@ -3422,6 +3426,7 @@ class MainActivity: Activity() {
       imageSwipeDragging=true
       imageSwipeDeltaX=dx
       imageSwipeDirection=direction
+      updateImageSwipeVisual(dx)
       val generation=imageSwipeGeneration
       imageSwipeActive=false
       if(!completeImageSwipe(direction,generation)) {
