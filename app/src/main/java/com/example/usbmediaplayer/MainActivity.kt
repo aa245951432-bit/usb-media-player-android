@@ -1452,10 +1452,13 @@ class MainActivity: Activity() {
   val selectedLunar=selectedSolar.lunar
   val datePattern=if(prefs.getInt("calendarDateFormat",0)==1) "yyyy-MM-dd" else "yyyy年MM月dd日"
   val timePattern=if(prefs.getBoolean("calendarTimeFormat24",true)) "HH:mm" else "hh:mm a"
-  calendarMonthLabel.text=java.text.SimpleDateFormat("yyyy年MM月",java.util.Locale.CHINA).format(calendarDisplayedMonth.time)
-  calendarTodayLabel.text="公历 "+java.text.SimpleDateFormat(datePattern+"  EEEE",java.util.Locale.CHINA).format(selected.time)
+  val monthFormatter=java.text.SimpleDateFormat("yyyy年MM月",java.util.Locale.CHINA).apply { timeZone=chinaTimeZone }
+  val dateFormatter=java.text.SimpleDateFormat(datePattern+"  EEEE",java.util.Locale.CHINA).apply { timeZone=chinaTimeZone }
+  val timeFormatter=java.text.SimpleDateFormat(timePattern,java.util.Locale.getDefault()).apply { timeZone=chinaTimeZone }
+  calendarMonthLabel.text=monthFormatter.format(calendarDisplayedMonth.time)
+  calendarTodayLabel.text="公历 "+dateFormatter.format(selected.time)
   calendarLunarLabel.text="农历"+selectedLunar.yearInChinese+"年"+selectedLunar.monthInChinese+"月"+selectedLunar.dayInChinese+" · "+selectedLunar.yearShengXiao+"年"
-  calendarClockLabel.text=java.text.SimpleDateFormat(timePattern,java.util.Locale.getDefault()).format(now.time)
+  calendarClockLabel.text=timeFormatter.format(now.time)
 
   val selectedEvents=mutableListOf<String>()
   val selectedTerm=selectedLunar.jieQi
@@ -1570,7 +1573,14 @@ class MainActivity: Activity() {
   calendarPanel.visibility=View.VISIBLE
   updateCalendarDisplay()
   setPlaybackMode(true)
-  setStatus("日历显示模式",true)
+  val selectedIndex=calendarDayDates.indexOfFirst { date ->
+   date!=null &&
+    date.get(java.util.Calendar.YEAR)==calendarSelectedDate.get(java.util.Calendar.YEAR) &&
+    date.get(java.util.Calendar.MONTH)==calendarSelectedDate.get(java.util.Calendar.MONTH) &&
+    date.get(java.util.Calendar.DAY_OF_MONTH)==calendarSelectedDate.get(java.util.Calendar.DAY_OF_MONTH)
+  }
+  if(selectedIndex>=0) handler.post { calendarDayCells.getOrNull(selectedIndex)?.requestFocus() }
+  setStatus("中国日历显示模式",true)
  }
 
  private fun showCurrentMediaInfo() {
