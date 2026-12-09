@@ -29,8 +29,8 @@ android {
   applicationId 'com.example.usbmediaplayer'
   minSdk 23
   targetSdk 28
-  versionCode 320
-  versionName '1.320' // Display, calendar and external storage settings
+  versionCode 321
+  versionName '1.321' // Live brightness and Chinese lunar calendar
  }
  compileOptions {
   sourceCompatibility JavaVersion.VERSION_17
@@ -43,4 +43,5 @@ android {
 dependencies {
  implementation 'androidx.documentfile:documentfile:1.0.1'
  implementation 'androidx.core:core-ktx:1.12.0'
+ implementation 'cn.6tail:lunar:1.7.7'
 }
