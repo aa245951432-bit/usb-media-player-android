@@ -1239,6 +1239,7 @@ class MainActivity: Activity() {
   }
   calendarDayCells.clear()
   calendarDayDates.clear()
+  repeat(42) { calendarDayDates.add(null) }
   repeat(42) { index ->
    val cellFrame=FrameLayout(this)
    val cell=label("",17f,Color.rgb(35,43,55),false).apply {
@@ -1506,6 +1507,12 @@ class MainActivity: Activity() {
 
  private fun updateCalendarDisplay() {
   if(!::calendarMonthLabel.isInitialized || calendarDayCells.isEmpty()) return
+  // The renderer updates dates by index; keep the backing list sized to all 42 cells
+  // before the first clock refresh runs during app startup.
+  if(calendarDayDates.size!=calendarDayCells.size) {
+   calendarDayDates.clear()
+   repeat(calendarDayCells.size) { calendarDayDates.add(null) }
+  }
   val prefs=getSharedPreferences("player",0)
   val chinaTimeZone=java.util.TimeZone.getTimeZone("Asia/Shanghai")
   val now=java.util.Calendar.getInstance(chinaTimeZone)
