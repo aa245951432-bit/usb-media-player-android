@@ -29,8 +29,8 @@ android {
   applicationId 'com.example.usbmediaplayer'
   minSdk 23
   targetSdk 28
-  versionCode 324
-  versionName '1.324' // Fix calendar startup crash
+  versionCode 325
+  versionName '1.325' // Finger-following image swipe
  }
  compileOptions {
   sourceCompatibility JavaVersion.VERSION_17
