@@ -3572,7 +3572,9 @@ class MainActivity: Activity() {
    override fun onStartTrackingTouch(seekBar:SeekBar?) {}
    override fun onStopTrackingTouch(seekBar:SeekBar?) {}
    override fun onProgressChanged(seekBar:SeekBar?,progress:Int,fromUser:Boolean) {
-    if(!brightnessFollowSwitch.isChecked) selectedBrightnessPercent=progress.coerceIn(10,100)
+    val safeProgress=progress.coerceIn(10,100)
+    if(fromUser && safeProgress!=progress) brightnessSeek.progress=safeProgress
+    if(!brightnessFollowSwitch.isChecked) selectedBrightnessPercent=safeProgress
     updateBrightnessControls()
    }
   })
@@ -3815,6 +3817,8 @@ class MainActivity: Activity() {
      android.view.KeyEvent.KEYCODE_DPAD_LEFT -> {
       if(navIndex>=0) {
        true
+      } else if(focused is SeekBar) {
+       false
       } else if(pages[activeCategoryKey]?.hasFocus()==true) {
        navButtons.firstOrNull { it.first==activeCategoryKey }?.second?.requestFocus()
        true
