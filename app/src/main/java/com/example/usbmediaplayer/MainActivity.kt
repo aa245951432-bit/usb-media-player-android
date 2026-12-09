@@ -1119,145 +1119,222 @@ class MainActivity: Activity() {
   stagePanel.addView(video,FrameLayout.LayoutParams(-1,-1,Gravity.CENTER))
   stagePanel.addView(image,FrameLayout.LayoutParams(-1,-1))
   stagePanel.addView(idlePanel,FrameLayout.LayoutParams(-1,-1))
+
   calendarPanel=LinearLayout(this).apply {
    orientation=LinearLayout.VERTICAL
    gravity=Gravity.CENTER
-   setPadding(dp(30),dp(16),dp(30),dp(16))
+   setPadding(dp(14),dp(12),dp(14),dp(12))
    background=GradientDrawable(GradientDrawable.Orientation.TL_BR,
-    intArrayOf(Color.rgb(231,246,255),Color.rgb(202,226,251),Color.rgb(235,242,255))).apply {
-     setStroke(dp(2),Color.argb(230,255,255,255))
-     cornerRadius=dp(18).toFloat()
-   }
+    intArrayOf(Color.rgb(231,244,255),Color.rgb(218,235,251),Color.rgb(235,244,255)))
    visibility=View.GONE
   }
-  val calendarHeader=LinearLayout(this).apply {
+  val displayMetrics=resources.displayMetrics
+  val calendarCardWidth=(displayMetrics.widthPixels-dp(48)).coerceAtMost(dp(1060)).coerceAtLeast(dp(240))
+  val calendarCardHeight=(displayMetrics.heightPixels-dp(44)).coerceAtMost(dp(740)).coerceAtLeast(dp(360))
+  val dayCircleSize=((calendarCardHeight-dp(230))/6).coerceIn(dp(36),dp(56))
+  val calendarCard=LinearLayout(this).apply {
+   orientation=LinearLayout.VERTICAL
+   gravity=Gravity.CENTER
+   setPadding(dp(20),dp(12),dp(20),dp(10))
+   background=GradientDrawable(GradientDrawable.Orientation.TL_BR,
+    intArrayOf(Color.rgb(255,255,255),Color.rgb(249,252,255))).apply {
+     cornerRadius=dp(20).toFloat()
+     setStroke(dp(1),Color.rgb(220,232,245))
+    }
+   elevation=dp(9).toFloat()
+  }
+
+  val selectedDateHeader=LinearLayout(this).apply {
    orientation=LinearLayout.HORIZONTAL
    gravity=Gravity.CENTER_VERTICAL
   }
-  val calendarTitleColumn=LinearLayout(this).apply {
+  val selectedDateTextColumn=LinearLayout(this).apply {
    orientation=LinearLayout.VERTICAL
    gravity=Gravity.CENTER_VERTICAL
   }
-  val monthControls=LinearLayout(this).apply {
+  calendarTodayLabel=label("",21f,Color.rgb(36,42,52),true).apply {
+   includeFontPadding=false
+  }
+  calendarLunarLabel=label("",16f,Color.rgb(105,112,124),false).apply {
+   includeFontPadding=false
+  }
+  selectedDateTextColumn.addView(calendarTodayLabel,LinearLayout.LayoutParams(-1,dp(34)))
+  selectedDateTextColumn.addView(calendarLunarLabel,LinearLayout.LayoutParams(-1,dp(26)))
+  selectedDateHeader.addView(selectedDateTextColumn,LinearLayout.LayoutParams(0,-1,1f))
+  calendarClockLabel=label("⌄",25f,Color.rgb(90,100,115),false).apply {
+   gravity=Gravity.CENTER
+   background=GradientDrawable().apply {
+    setColor(Color.rgb(249,251,254))
+    cornerRadius=dp(10).toFloat()
+    setStroke(dp(1),Color.rgb(225,231,238))
+   }
+   isClickable=true
+   isFocusable=true
+   isFocusableInTouchMode=true
+  }
+  selectedDateHeader.addView(calendarClockLabel,LinearLayout.LayoutParams(dp(42),dp(38)))
+  calendarCard.addView(selectedDateHeader,LinearLayout.LayoutParams(-1,dp(64)))
+  calendarCard.addView(View(this).apply { setBackgroundColor(Color.rgb(232,235,239)) },
+   LinearLayout.LayoutParams(-1,dp(1)))
+
+  val monthHeader=LinearLayout(this).apply {
    orientation=LinearLayout.HORIZONTAL
    gravity=Gravity.CENTER_VERTICAL
+   setPadding(0,dp(7),0,dp(4))
   }
-  fun calendarNavButton(title:String,description:String,width:Int)=label(title,22f,Color.rgb(12,70,145),true).apply {
+  calendarMonthLabel=label("",24f,Color.rgb(38,43,52),true).apply {
+   includeFontPadding=false
+  }
+  monthHeader.addView(calendarMonthLabel,LinearLayout.LayoutParams(0,dp(48),1f))
+  fun calendarArrowButton(title:String,description:String,action:()->Unit)=label(title,22f,Color.rgb(105,111,121),true).apply {
    gravity=Gravity.CENTER
-   background=GradientDrawable(GradientDrawable.Orientation.TL_BR,
-    intArrayOf(Color.argb(245,255,255,255),Color.argb(220,220,239,255))).apply {
-     cornerRadius=dp(10).toFloat()
-     setStroke(dp(1),Color.argb(225,255,255,255))
-    }
+   background=GradientDrawable().apply {
+    setColor(Color.rgb(250,251,253))
+    cornerRadius=dp(9).toFloat()
+   }
    isClickable=true
    isFocusable=true
    isFocusableInTouchMode=true
    contentDescription=description
+   setOnClickListener { action() }
    setOnFocusChangeListener { target,hasFocus ->
-    target.elevation=dp(if(hasFocus) 5 else 1).toFloat()
-   }
-   monthControls.addView(this,LinearLayout.LayoutParams(dp(width),dp(40)).apply {
-    marginEnd=dp(6)
-   })
-  }
-  val previousMonthButton=calendarNavButton("‹","上一个月",40).apply {
-   setOnClickListener { shiftCalendarMonth(-1) }
-  }
-  calendarMonthLabel=label("",29f,Color.rgb(12,48,112),true).apply {
-   includeFontPadding=false
-   gravity=Gravity.CENTER_VERTICAL
-  }
-  monthControls.addView(calendarMonthLabel,LinearLayout.LayoutParams(dp(178),dp(42)))
-  val nextMonthButton=calendarNavButton("›","下一个月",40).apply {
-   setOnClickListener { shiftCalendarMonth(1) }
-  }
-  val todayButton=calendarNavButton("今天","返回今天",54).apply {
-   textSize=14f
-   setOnClickListener {
-    val today=java.util.Calendar.getInstance(java.util.TimeZone.getTimeZone("Asia/Shanghai"))
-    calendarSelectedDate=today.clone() as java.util.Calendar
-    calendarDisplayedMonth=(today.clone() as java.util.Calendar).apply {
-     set(java.util.Calendar.DAY_OF_MONTH,1)
-     set(java.util.Calendar.HOUR_OF_DAY,0)
-     set(java.util.Calendar.MINUTE,0)
-     set(java.util.Calendar.SECOND,0)
-     set(java.util.Calendar.MILLISECOND,0)
+    target.background=GradientDrawable().apply {
+     setColor(if(hasFocus) Color.rgb(230,242,255) else Color.rgb(250,251,253))
+     cornerRadius=dp(9).toFloat()
+     if(hasFocus) setStroke(dp(2),Color.rgb(35,135,235))
     }
-    updateCalendarDisplay()
    }
   }
-  calendarTitleColumn.addView(monthControls,LinearLayout.LayoutParams(-1,dp(44)))
-  calendarTodayLabel=label("",16f,Color.rgb(55,91,145),true).apply {
-   includeFontPadding=false
+  val previousMonthButton=calendarArrowButton("‹","上一个月") { shiftCalendarMonth(-1) }
+  val nextMonthButton=calendarArrowButton("›","下一个月") { shiftCalendarMonth(1) }
+  monthHeader.addView(previousMonthButton,LinearLayout.LayoutParams(dp(42),dp(38)).apply { marginEnd=dp(8) })
+  monthHeader.addView(nextMonthButton,LinearLayout.LayoutParams(dp(42),dp(38)))
+  calendarCard.addView(monthHeader,LinearLayout.LayoutParams(-1,dp(52)))
+
+  val weekdayGrid=GridLayout(this).apply {
+   columnCount=7
+   rowCount=1
+   useDefaultMargins=false
   }
-  calendarLunarLabel=label("",16f,Color.rgb(0,104,185),true).apply {
-   includeFontPadding=false
-  }
-  calendarTitleColumn.addView(calendarTodayLabel,LinearLayout.LayoutParams(-1,dp(25)))
-  calendarTitleColumn.addView(calendarLunarLabel,LinearLayout.LayoutParams(-1,dp(27)))
-  calendarHeader.addView(calendarTitleColumn,LinearLayout.LayoutParams(0,-1,1f))
-  calendarClockLabel=label("",42f,Color.rgb(0,103,220),true).apply {
-   gravity=Gravity.CENTER
-   includeFontPadding=false
-  }
-  calendarHeader.addView(calendarClockLabel,LinearLayout.LayoutParams(dp(210),dp(70)))
-  calendarPanel.addView(calendarHeader,LinearLayout.LayoutParams(-1,dp(108)))
-  val weekdayGrid=GridLayout(this).apply { columnCount=7; rowCount=1 }
-  listOf("日","一","二","三","四","五","六").forEachIndexed { index,day ->
-   val dayLabel=label(day,17f,Color.rgb(42,84,145),true).apply {
+  listOf("一","二","三","四","五","六","日").forEachIndexed { index,day ->
+   val dayLabel=label(day,15f,Color.rgb(70,76,86),true).apply {
     gravity=Gravity.CENTER
-    background=GradientDrawable().apply {
-     setColor(Color.argb(90,255,255,255))
-     cornerRadius=dp(10).toFloat()
-    }
+    includeFontPadding=false
    }
    calendarWeekdayCells.add(dayLabel)
    weekdayGrid.addView(dayLabel,GridLayout.LayoutParams(
     GridLayout.spec(0),GridLayout.spec(index,1f)
    ).apply {
     width=0
-    height=dp(38)
-    setMargins(dp(3),dp(2),dp(3),dp(2))
+    height=dp(36)
+    setMargins(dp(2),0,dp(2),0)
    })
   }
-  calendarPanel.addView(weekdayGrid,LinearLayout.LayoutParams(-1,dp(42)).apply {
-   topMargin=dp(7)
-  })
-  val calendarGrid=GridLayout(this).apply { columnCount=7; rowCount=6 }
+  calendarCard.addView(weekdayGrid,LinearLayout.LayoutParams(-1,dp(38)))
+
+  val calendarGrid=GridLayout(this).apply {
+   columnCount=7
+   rowCount=6
+   useDefaultMargins=false
+  }
+  calendarDayCells.clear()
+  calendarDayDates.clear()
   repeat(42) { index ->
-   val cell=label("",17f,Color.rgb(20,56,112),true).apply {
+   val cellFrame=FrameLayout(this)
+   val cell=label("",17f,Color.rgb(35,43,55),false).apply {
     gravity=Gravity.CENTER
     includeFontPadding=false
-    setPadding(dp(2),dp(2),dp(2),dp(2))
+    setLineSpacing(-dp(2).toFloat(),1f)
     isClickable=true
     isFocusable=true
     isFocusableInTouchMode=true
+    contentDescription="日历日期"
     setOnFocusChangeListener { target,hasFocus ->
-     target.elevation=dp(if(hasFocus) 5 else 0).toFloat()
+     target.foreground=if(hasFocus) GradientDrawable().apply {
+      shape=GradientDrawable.OVAL
+      setColor(Color.TRANSPARENT)
+      setStroke(dp(2),Color.rgb(75,157,238))
+     } else null
+     target.elevation=dp(if(hasFocus) 4 else 0).toFloat()
     }
     setOnClickListener {
      val chosen=calendarDayDates.getOrNull(index) ?: return@setOnClickListener
      calendarSelectedDate=chosen.clone() as java.util.Calendar
+     if(chosen.get(java.util.Calendar.MONTH)!=calendarDisplayedMonth.get(java.util.Calendar.MONTH) ||
+      chosen.get(java.util.Calendar.YEAR)!=calendarDisplayedMonth.get(java.util.Calendar.YEAR)) {
+      calendarDisplayedMonth=(chosen.clone() as java.util.Calendar).apply {
+       set(java.util.Calendar.DAY_OF_MONTH,1)
+      }
+     }
      updateCalendarDisplay()
     }
    }
    calendarDayCells.add(cell)
-   calendarDayDates.add(null)
-   calendarGrid.addView(cell,GridLayout.LayoutParams(
+   cellFrame.addView(cell,FrameLayout.LayoutParams(dayCircleSize,dayCircleSize,Gravity.CENTER))
+   calendarGrid.addView(cellFrame,GridLayout.LayoutParams(
     GridLayout.spec(index/7,1f),GridLayout.spec(index%7,1f)
    ).apply {
     width=0
-    height=dp(58)
-    setMargins(dp(3),dp(3),dp(3),dp(3))
+    height=0
+    setMargins(dp(2),dp(1),dp(2),dp(1))
    })
   }
-  calendarPanel.addView(calendarGrid,LinearLayout.LayoutParams(-1,0,1f))
-  calendarFooterLabel=label("",14f,Color.rgb(67,101,151),true).apply {
-   gravity=Gravity.CENTER
-   includeFontPadding=false
+  calendarCard.addView(calendarGrid,LinearLayout.LayoutParams(-1,0,1f))
+
+  val calendarFooter=LinearLayout(this).apply {
+   orientation=LinearLayout.HORIZONTAL
+   gravity=Gravity.CENTER_VERTICAL
+   setPadding(0,dp(5),0,0)
   }
-  calendarPanel.addView(calendarFooterLabel,LinearLayout.LayoutParams(-1,dp(30)))
+  calendarFooterLabel=label("",13f,Color.rgb(90,102,118),false).apply {
+   includeFontPadding=false
+   maxLines=2
+   ellipsize=android.text.TextUtils.TruncateAt.END
+  }
+  calendarFooter.addView(calendarFooterLabel,LinearLayout.LayoutParams(0,dp(42),1f))
+  fun calendarFooterButton(title:String,action:()->Unit)=label(title,14f,Color.rgb(38,91,151),true).apply {
+   gravity=Gravity.CENTER
+   background=GradientDrawable().apply {
+    setColor(Color.rgb(244,248,253))
+    cornerRadius=dp(9).toFloat()
+    setStroke(dp(1),Color.rgb(224,233,243))
+   }
+   isClickable=true
+   isFocusable=true
+   isFocusableInTouchMode=true
+   setOnClickListener { action() }
+   setOnFocusChangeListener { target,hasFocus ->
+    target.background=GradientDrawable().apply {
+     setColor(if(hasFocus) Color.rgb(225,240,255) else Color.rgb(244,248,253))
+     cornerRadius=dp(9).toFloat()
+     setStroke(dp(if(hasFocus) 2 else 1),if(hasFocus) Color.rgb(45,137,225) else Color.rgb(224,233,243))
+    }
+   }
+  }
+  fun resetCalendarToToday() {
+   val today=java.util.Calendar.getInstance(java.util.TimeZone.getTimeZone("Asia/Shanghai"))
+   calendarSelectedDate=today.clone() as java.util.Calendar
+   calendarDisplayedMonth=(today.clone() as java.util.Calendar).apply {
+    set(java.util.Calendar.DAY_OF_MONTH,1)
+    set(java.util.Calendar.HOUR_OF_DAY,0)
+    set(java.util.Calendar.MINUTE,0)
+    set(java.util.Calendar.SECOND,0)
+    set(java.util.Calendar.MILLISECOND,0)
+   }
+   updateCalendarDisplay()
+  }
+  val todayButton=calendarFooterButton("今天") { resetCalendarToToday() }
+  val backButton=calendarFooterButton("返回") { returnToMainMenu() }
+  calendarFooter.addView(todayButton,LinearLayout.LayoutParams(dp(66),dp(38)).apply { marginEnd=dp(8) })
+  calendarFooter.addView(backButton,LinearLayout.LayoutParams(dp(66),dp(38)))
+  calendarCard.addView(calendarFooter,LinearLayout.LayoutParams(-1,dp(48)))
+  calendarClockLabel.setOnClickListener { resetCalendarToToday() }
+
+  calendarPanel.addView(calendarCard,LinearLayout.LayoutParams(calendarCardWidth,calendarCardHeight).apply {
+   gravity=Gravity.CENTER
+  })
   stagePanel.addView(calendarPanel,FrameLayout.LayoutParams(-1,-1))
+
   videoControls=LinearLayout(this).apply {
    orientation=LinearLayout.VERTICAL
    setPadding(dp(20),dp(10),dp(20),dp(10))
