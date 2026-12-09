@@ -1503,6 +1503,7 @@ class MainActivity: Activity() {
   updateCalendarDisplay()
  }
 
+
  private fun updateCalendarDisplay() {
   if(!::calendarMonthLabel.isInitialized || calendarDayCells.isEmpty()) return
   val prefs=getSharedPreferences("player",0)
@@ -1514,31 +1515,32 @@ class MainActivity: Activity() {
   val selectedDay=selected.get(java.util.Calendar.DAY_OF_MONTH)
   val selectedSolar=com.nlf.calendar.Solar(selectedYear,selectedMonth,selectedDay)
   val selectedLunar=selectedSolar.lunar
-  val datePattern=if(prefs.getInt("calendarDateFormat",0)==1) "yyyy-MM-dd" else "yyyy年MM月dd日"
-  val timePattern=if(prefs.getBoolean("calendarTimeFormat24",true)) "HH:mm" else "hh:mm a"
-  val monthFormatter=java.text.SimpleDateFormat("yyyy年MM月",java.util.Locale.CHINA).apply { timeZone=chinaTimeZone }
-  val dateFormatter=java.text.SimpleDateFormat(datePattern+"  EEEE",java.util.Locale.CHINA).apply { timeZone=chinaTimeZone }
-  val timeFormatter=java.text.SimpleDateFormat(timePattern,java.util.Locale.getDefault()).apply { timeZone=chinaTimeZone }
+  val datePattern=if(prefs.getInt("calendarDateFormat",0)==1) "yyyy-MM-dd，EEEE" else "M月d日，EEEE"
+  val dateFormatter=java.text.SimpleDateFormat(datePattern,java.util.Locale.CHINA).apply {
+   timeZone=chinaTimeZone
+  }
+  val monthFormatter=java.text.SimpleDateFormat("yyyy年M月",java.util.Locale.CHINA).apply {
+   timeZone=chinaTimeZone
+  }
   calendarMonthLabel.text=monthFormatter.format(calendarDisplayedMonth.time)
-  calendarTodayLabel.text="公历 "+dateFormatter.format(selected.time)
-  calendarLunarLabel.text="农历"+selectedLunar.yearInChinese+"年"+selectedLunar.monthInChinese+"月"+selectedLunar.dayInChinese+" · "+selectedLunar.yearShengXiao+"年"
-  calendarClockLabel.text=timeFormatter.format(now.time)
+  calendarTodayLabel.text=dateFormatter.format(selected.time)
+  calendarLunarLabel.text=selectedLunar.monthInChinese+"月"+selectedLunar.dayInChinese
+  calendarClockLabel.text="⌄"
 
   val selectedEvents=mutableListOf<String>()
   val selectedHoliday=com.nlf.calendar.util.HolidayUtil.getHoliday(selectedYear,selectedMonth,selectedDay)
   if(selectedHoliday!=null) selectedEvents.add(
    selectedHoliday.name+(if(selectedHoliday.isWork()) "（调休上班）" else "（放假）")
   )
-  val selectedTerm=selectedLunar.jieQi
-  if(selectedTerm.isNotEmpty()) selectedEvents.add(selectedTerm)
+  if(selectedLunar.jieQi.isNotEmpty()) selectedEvents.add(selectedLunar.jieQi)
   selectedEvents.addAll(selectedLunar.festivals)
   selectedEvents.addAll(selectedSolar.festivals)
   selectedEvents.addAll(selectedLunar.otherFestivals)
   val selectedEventText=selectedEvents.distinct().joinToString(" · ")
   calendarFooterLabel.text=if(selectedEventText.isNotEmpty()) "节气 / 节日："+selectedEventText else "中国农历 · 二十四节气 · 传统节日"
 
-  val weekStart=if(prefs.getInt("calendarWeekStart",java.util.Calendar.SUNDAY)==java.util.Calendar.MONDAY)
-   java.util.Calendar.MONDAY else java.util.Calendar.SUNDAY
+  val weekStart=if(prefs.getInt("calendarWeekStart",java.util.Calendar.MONDAY)==java.util.Calendar.SUNDAY)
+   java.util.Calendar.SUNDAY else java.util.Calendar.MONDAY
   val weekdayNames=if(weekStart==java.util.Calendar.MONDAY)
    listOf("一","二","三","四","五","六","日") else listOf("日","一","二","三","四","五","六")
   calendarWeekdayCells.forEachIndexed { index,cell ->
@@ -1552,74 +1554,71 @@ class MainActivity: Activity() {
   month.set(java.util.Calendar.SECOND,0)
   month.set(java.util.Calendar.MILLISECOND,0)
   val offset=(month.get(java.util.Calendar.DAY_OF_WEEK)-weekStart+7)%7
-  val daysInMonth=month.getActualMaximum(java.util.Calendar.DAY_OF_MONTH)
+  val gridStart=month.clone() as java.util.Calendar
+  gridStart.add(java.util.Calendar.DAY_OF_MONTH,-offset)
   val todayYear=now.get(java.util.Calendar.YEAR)
   val todayMonth=now.get(java.util.Calendar.MONTH)
   val todayDay=now.get(java.util.Calendar.DAY_OF_MONTH)
 
   for(index in calendarDayCells.indices) {
-   val day=index-offset+1
    val cell=calendarDayCells[index]
-   if(day in 1..daysInMonth) {
-    val cellDate=month.clone() as java.util.Calendar
-    cellDate.set(java.util.Calendar.DAY_OF_MONTH,day)
-    calendarDayDates[index]=cellDate
-    val cellSolar=com.nlf.calendar.Solar(
-     cellDate.get(java.util.Calendar.YEAR),
-     cellDate.get(java.util.Calendar.MONTH)+1,
-     day
-    )
-    val cellLunar=cellSolar.lunar
-    val events=mutableListOf<String>()
-    if(cellLunar.jieQi.isNotEmpty()) events.add(cellLunar.jieQi)
-    events.addAll(cellLunar.festivals)
-    events.addAll(cellSolar.festivals)
-    events.addAll(cellLunar.otherFestivals)
-    val cellHoliday=com.nlf.calendar.util.HolidayUtil.getHoliday(
-     cellDate.get(java.util.Calendar.YEAR),
-     cellDate.get(java.util.Calendar.MONTH)+1,
-     day
-    )
-    val eventText=cellHoliday?.let { if(it.isWork()) "调休上班" else it.name } ?: events.distinct().firstOrNull().orEmpty()
-    val lowerText=if(eventText.isNotEmpty()) eventText.take(5) else cellLunar.dayInChinese
-    val display=android.text.SpannableString(day.toString()+"\n"+lowerText)
-    val lowerStart=day.toString().length+1
-    if(lowerStart<display.length) {
-     display.setSpan(android.text.style.RelativeSizeSpan(0.58f),lowerStart,display.length,android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-     display.setSpan(android.text.style.ForegroundColorSpan(
-      if(eventText.isNotEmpty()) Color.rgb(0,115,155) else Color.rgb(74,111,160)
-     ),lowerStart,display.length,android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+   val cellDate=gridStart.clone() as java.util.Calendar
+   cellDate.add(java.util.Calendar.DAY_OF_MONTH,index)
+   calendarDayDates[index]=cellDate
+   val cellYear=cellDate.get(java.util.Calendar.YEAR)
+   val cellMonth=cellDate.get(java.util.Calendar.MONTH)+1
+   val day=cellDate.get(java.util.Calendar.DAY_OF_MONTH)
+   val isCurrentMonth=cellYear==calendarDisplayedMonth.get(java.util.Calendar.YEAR) &&
+    cellDate.get(java.util.Calendar.MONTH)==calendarDisplayedMonth.get(java.util.Calendar.MONTH)
+   val cellSolar=com.nlf.calendar.Solar(cellYear,cellMonth,day)
+   val cellLunar=cellSolar.lunar
+   val events=mutableListOf<String>()
+   if(cellLunar.jieQi.isNotEmpty()) events.add(cellLunar.jieQi)
+   events.addAll(cellLunar.festivals)
+   events.addAll(cellSolar.festivals)
+   events.addAll(cellLunar.otherFestivals)
+   val cellHoliday=com.nlf.calendar.util.HolidayUtil.getHoliday(cellYear,cellMonth,day)
+   val eventText=cellHoliday?.let {
+    if(it.isWork()) "调休上班" else it.name
+   } ?: events.distinct().firstOrNull().orEmpty()
+   val lowerText=if(eventText.isNotEmpty()) eventText.take(5) else cellLunar.dayInChinese
+   val dayText=day.toString()
+   val display=android.text.SpannableString(dayText+"\n"+lowerText)
+   val lowerStart=dayText.length+1
+   display.setSpan(android.text.style.RelativeSizeSpan(1.0f),0,dayText.length,android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+   if(lowerStart<display.length) {
+    display.setSpan(android.text.style.RelativeSizeSpan(0.58f),lowerStart,display.length,android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+    val lunarColor=when {
+     selectedYear==cellYear && selectedMonth==cellMonth && selectedDay==day -> Color.WHITE
+     !isCurrentMonth -> Color.rgb(165,171,180)
+     eventText.isNotEmpty() -> Color.rgb(0,118,155)
+     else -> Color.rgb(116,124,137)
     }
-    cell.text=display
-    cell.contentDescription="公历"+cellDate.get(java.util.Calendar.YEAR)+"年"+(cellDate.get(java.util.Calendar.MONTH)+1)+"月"+day+"日，农历"+cellLunar.yearInChinese+"年"+cellLunar.monthInChinese+"月"+cellLunar.dayInChinese+(if(eventText.isNotEmpty()) "，"+eventText else "")
-    val isToday=cellDate.get(java.util.Calendar.YEAR)==todayYear &&
-     cellDate.get(java.util.Calendar.MONTH)==todayMonth && day==todayDay
-    val isSelected=selectedYear==cellDate.get(java.util.Calendar.YEAR) &&
-     selectedMonth==cellDate.get(java.util.Calendar.MONTH)+1 && selectedDay==day
-    cell.background=GradientDrawable().apply {
-     cornerRadius=dp(11).toFloat()
-     when {
-      isSelected -> {
-       setColor(Color.rgb(0,112,230))
-       setStroke(dp(2),Color.WHITE)
-      }
-      isToday -> {
-       setColor(Color.argb(190,255,255,255))
-       setStroke(dp(2),Color.rgb(0,126,220))
-      }
-      else -> {
-       setColor(Color.argb(112,255,255,255))
-       setStroke(dp(1),Color.argb(180,255,255,255))
-      }
-     }
-    }
-    cell.setTextColor(if(isSelected) Color.WHITE else Color.rgb(20,56,112))
-   } else {
-    calendarDayDates[index]=null
-    cell.text=""
-    cell.contentDescription=null
-    cell.background=null
+    display.setSpan(android.text.style.ForegroundColorSpan(lunarColor),lowerStart,display.length,android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
    }
+   cell.text=display
+   cell.contentDescription="公历"+cellYear+"年"+cellMonth+"月"+day+"日，农历"+cellLunar.monthInChinese+"月"+cellLunar.dayInChinese+(if(eventText.isNotEmpty()) "，"+eventText else "")
+   val isToday=cellYear==todayYear && cellDate.get(java.util.Calendar.MONTH)==todayMonth && day==todayDay
+   val isSelected=selectedYear==cellYear && selectedMonth==cellMonth && selectedDay==day
+   cell.background=when {
+    isSelected -> GradientDrawable().apply {
+     shape=GradientDrawable.OVAL
+     setColor(Color.rgb(0,113,218))
+     setStroke(dp(1),Color.rgb(0,113,218))
+    }
+    isToday -> GradientDrawable().apply {
+     shape=GradientDrawable.OVAL
+     setColor(Color.TRANSPARENT)
+     setStroke(dp(2),Color.rgb(52,142,224))
+    }
+    else -> null
+   }
+   cell.setTextColor(when {
+    isSelected -> Color.WHITE
+    !isCurrentMonth -> Color.rgb(165,171,180)
+    else -> Color.rgb(35,43,55)
+   })
+   cell.alpha=if(isCurrentMonth) 1f else 0.58f
   }
  }
 
@@ -3395,7 +3394,7 @@ class MainActivity: Activity() {
   val bootEnabled=bootSupported && prefs.getBoolean("bootAutoStart",false)
   val currentDisplayScaleMode=prefs.getInt("displayScaleMode",1).coerceIn(0,2)
   val currentBrightnessPercent=prefs.getInt("displayBrightnessPercent",-1).let { if(it<0) -1 else it.coerceIn(1,100) }
-  val currentCalendarWeekStart=prefs.getInt("calendarWeekStart",java.util.Calendar.SUNDAY)
+  val currentCalendarWeekStart=prefs.getInt("calendarWeekStart",java.util.Calendar.MONDAY)
   val currentCalendarTimeFormat24=prefs.getBoolean("calendarTimeFormat24",true)
   val currentCalendarDateFormat=prefs.getInt("calendarDateFormat",0).coerceIn(0,1)
 
@@ -4040,7 +4039,7 @@ class MainActivity: Activity() {
    brightnessSeek.progress=75
    applyDisplayBrightness(-1)
    updateBrightnessControls()
-   weekStartChoices.second(java.util.Calendar.SUNDAY.toLong())
+   weekStartChoices.second(java.util.Calendar.MONDAY.toLong())
    calendarTimeChoices.second(24L)
    calendarDateChoices.second(0L)
    Toast.makeText(this,"已恢复默认值，点击保存设置生效",Toast.LENGTH_SHORT).show()
