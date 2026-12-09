@@ -834,17 +834,6 @@ class MainActivity: Activity() {
  private fun handleHomeDirectionalKey(key:Int):Boolean {
   if(!::categoryButtons.isInitialized || !::buttons.isInitialized) return false
   val focused=currentFocus
-  if(::homeCalendarButton.isInitialized && focused===homeCalendarButton) {
-   val target=when(key) {
-    android.view.KeyEvent.KEYCODE_DPAD_LEFT,
-    android.view.KeyEvent.KEYCODE_DPAD_UP -> buttons.getChildAt(0)
-    android.view.KeyEvent.KEYCODE_DPAD_RIGHT -> buttons.getChildAt(1)
-    android.view.KeyEvent.KEYCODE_DPAD_DOWN -> categoryButtons.getChildAt(0)
-    else -> null
-   }
-   target?.requestFocus()
-   return target!=null
-  }
   val topIndex=(0 until categoryButtons.childCount).firstOrNull {
    categoryButtons.getChildAt(it)===focused
   }
@@ -865,16 +854,13 @@ class MainActivity: Activity() {
    android.view.KeyEvent.KEYCODE_DPAD_UP -> {
     if(row==1) {
      row=0
-     column=if(column==0) 0 else 2
+     column=column.coerceAtMost(categoryButtons.childCount-1)
     }
    }
    android.view.KeyEvent.KEYCODE_DPAD_DOWN -> {
     if(row==0) {
      row=1
-     column=if(column<=1) 0 else 1
-    } else if(::homeCalendarButton.isInitialized && homeCalendarButton.visibility==View.VISIBLE) {
-     homeCalendarButton.requestFocus()
-     return true
+     column=column.coerceAtMost(buttons.childCount-1)
     }
    }
    else -> return false
@@ -1079,31 +1065,6 @@ class MainActivity: Activity() {
   statusPanel.addView(statusDot)
   info=label("U盘未连接",19f,navy,true)
   statusPanel.addView(info,LinearLayout.LayoutParams(0,-2,1f).apply { marginStart=dp(9) })
-  homeCalendarButton=label("▦",23f,Color.rgb(0,91,190),true).apply {
-   gravity=Gravity.CENTER
-   background=GradientDrawable(GradientDrawable.Orientation.TL_BR,
-    intArrayOf(Color.argb(245,255,255,255),Color.argb(225,220,239,255))).apply {
-     cornerRadius=dp(10).toFloat()
-     setStroke(dp(1),Color.argb(225,255,255,255))
-    }
-   isClickable=true
-   isFocusable=true
-   isFocusableInTouchMode=true
-   contentDescription="打开中国日历"
-   setOnFocusChangeListener { target,hasFocus ->
-    target.foreground=if(hasFocus) GradientDrawable().apply {
-     setColor(Color.argb(16,0,125,235))
-     cornerRadius=dp(10).toFloat()
-     setStroke(dp(2),Color.rgb(58,174,255))
-    } else null
-    target.elevation=dp(if(hasFocus) 5 else 2).toFloat()
-   }
-   setOnClickListener { startCategory("calendar") }
-  }
-  statusPanel.addView(homeCalendarButton,LinearLayout.LayoutParams(dp(42),dp(36)).apply {
-   marginStart=dp(7)
-   marginEnd=dp(12)
-  })
   storageInfoLabel=label("本机存储 -- · 剩余 --",15f,navy,true).apply {
    maxLines=1
    ellipsize=android.text.TextUtils.TruncateAt.END
@@ -1383,10 +1344,36 @@ class MainActivity: Activity() {
   buttons.addView(actionTile("U盘扫描","refresh",false) {
    val mounted=findMountedUsbRoot()
    if(mounted!=null) scheduleUsbCopy(mounted) else savedUri()?.let { scheduleUsbCopy(it) } ?: setStatus("请重新插入U盘",false)
-  },LinearLayout.LayoutParams(0,dp(62),1f).apply { marginStart=dp(140); marginEnd=dp(8) })
+  },LinearLayout.LayoutParams(0,dp(62),1f).apply { marginStart=dp(100); marginEnd=dp(7) })
+  homeCalendarButton=label("中国日历",14f,Color.rgb(0,91,190),true).apply {
+   gravity=Gravity.CENTER
+   includeFontPadding=false
+   background=GradientDrawable(GradientDrawable.Orientation.TL_BR,
+    intArrayOf(Color.argb(248,255,255,255),Color.argb(230,216,237,255))).apply {
+     cornerRadius=dp(12).toFloat()
+     setStroke(dp(1),Color.rgb(105,171,232))
+    }
+   isClickable=true
+   isFocusable=true
+   isFocusableInTouchMode=true
+   contentDescription="打开中国日历"
+   setOnFocusChangeListener { target,hasFocus ->
+    target.foreground=if(hasFocus) GradientDrawable().apply {
+     setColor(Color.argb(18,0,125,235))
+     cornerRadius=dp(12).toFloat()
+     setStroke(dp(2),Color.rgb(35,139,242))
+    } else null
+    target.elevation=dp(if(hasFocus) 6 else 2).toFloat()
+   }
+   setOnClickListener { startCategory("calendar") }
+  }
+  buttons.addView(homeCalendarButton,LinearLayout.LayoutParams(dp(88),dp(62)).apply {
+   marginStart=dp(7)
+   marginEnd=dp(7)
+  })
   buttons.addView(actionTile("退出程序","logout",false) {
    showExitConfirmation()
-  },LinearLayout.LayoutParams(0,dp(62),1f).apply { marginStart=dp(8); marginEnd=dp(140) })
+  },LinearLayout.LayoutParams(0,dp(62),1f).apply { marginStart=dp(7); marginEnd=dp(100) })
   rootPanel.addView(buttons,LinearLayout.LayoutParams(-1,dp(66)))
   rootPanel.addView(statusPanel,LinearLayout.LayoutParams(-1,dp(58)).apply {
    topMargin=dp(6)
