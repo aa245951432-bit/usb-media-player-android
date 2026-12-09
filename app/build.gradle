@@ -29,8 +29,8 @@ android {
   applicationId 'com.example.usbmediaplayer'
   minSdk 23
   targetSdk 28
-  versionCode 323
-  versionName '1.323' // Reference-style Chinese lunar calendar
+  versionCode 324
+  versionName '1.324' // Fix calendar startup crash
  }
  compileOptions {
   sourceCompatibility JavaVersion.VERSION_17
