@@ -227,6 +227,7 @@ class MainActivity: Activity() {
  private var copyProgressCancelButton:TextView?=null
  private val handler=Handler()
  private lateinit var image:ImageView
+ private lateinit var swipeNeighborImage:ImageView
  private lateinit var video:CropVideoView
  private lateinit var info:TextView
  private lateinit var count:TextView
@@ -287,6 +288,19 @@ class MainActivity: Activity() {
  private var imagePaused=false
  private var playlistRound=0
  private var currentImageBitmap:Bitmap?=null
+ private var swipePreviousBitmap:Bitmap?=null
+ private var swipeNextBitmap:Bitmap?=null
+ private var swipePreviousIndex=-1
+ private var swipeNextIndex=-1
+ @Volatile private var swipePreviewToken=0
+ private var imageSwipeActive=false
+ private var imageSwipeDragging=false
+ private var imageSwipeDirection=0
+ private var imageSwipeDeltaX=0f
+ private var imageSwipeDownX=0f
+ private var imageSwipeDownY=0f
+ private var imageSwipeDownAt=0L
+ private var imageSwipeGeneration=0
  private var scheduledImageAdvance:Runnable?=null
  private var consecutivePlaybackErrors=0
  private lateinit var rootPanel:LinearLayout
@@ -1103,6 +1117,13 @@ class MainActivity: Activity() {
    clipToOutline=false
   }
   image=ImageView(this).apply { scaleType=ImageView.ScaleType.CENTER_CROP; visibility=View.GONE }
+  swipeNeighborImage=ImageView(this).apply {
+   scaleType=image.scaleType
+   visibility=View.GONE
+   isClickable=false
+   isFocusable=false
+   contentDescription="图片滑动预览"
+  }
   video=CropVideoView(this).apply {
    // Keep the original SurfaceView renderer and default to the existing fill-screen crop behavior.
    visibility=View.GONE
@@ -1117,6 +1138,8 @@ class MainActivity: Activity() {
    setPadding(0,0,0,0)
   }
   stagePanel.addView(video,FrameLayout.LayoutParams(-1,-1,Gravity.CENTER))
+  // Keep the incoming photo below the current photo so both move together during a swipe.
+  stagePanel.addView(swipeNeighborImage,FrameLayout.LayoutParams(-1,-1))
   stagePanel.addView(image,FrameLayout.LayoutParams(-1,-1))
   stagePanel.addView(idlePanel,FrameLayout.LayoutParams(-1,-1))
 
@@ -1388,8 +1411,8 @@ class MainActivity: Activity() {
   vc.addView(videoControlPlay,LinearLayout.LayoutParams(0,dp(46),1f).apply { marginStart=dp(7); marginEnd=dp(7) })
   vc.addView(vbtn("下一项"){advance()},LinearLayout.LayoutParams(0,dp(46),1f).apply { marginStart=dp(7) })
   videoControls.addView(vc)
-  video.setOnTouchListener(createPlaybackTouchListener())
-  image.setOnTouchListener(createPlaybackTouchListener())
+  video.setOnTouchListener(createPlaybackTouchListener(false))
+  image.setOnTouchListener(createPlaybackTouchListener(true))
   stagePanel.addView(videoControls,FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM))
   hiddenMenuHotspot=View(this).apply { alpha=0.01f; isClickable=true; contentDescription="返回主菜单"; visibility=View.GONE; setOnClickListener { returnToMainMenu() } }
   stagePanel.addView(hiddenMenuHotspot,FrameLayout.LayoutParams(dp(90),dp(70),Gravity.BOTTOM or Gravity.RIGHT))
@@ -1474,6 +1497,7 @@ class MainActivity: Activity() {
     else -> ImageView.ScaleType.CENTER_CROP
    }
   }
+  if(::swipeNeighborImage.isInitialized && ::image.isInitialized) swipeNeighborImage.scaleType=image.scaleType
   if(::video.isInitialized) video.setScaleMode(safeMode)
  }
 
@@ -2061,8 +2085,203 @@ class MainActivity: Activity() {
   handler.postDelayed(task,getImageDurationMs())
  }
 
+ private fun clearSwipePreviews(keep:Bitmap?=currentImageBitmap) {
+  swipePreviewToken++
+  imageSwipeActive=false
+  imageSwipeDragging=false
+  imageSwipeDirection=0
+  imageSwipeDeltaX=0f
+  if(::swipeNeighborImage.isInitialized) {
+   swipeNeighborImage.animate().cancel()
+   swipeNeighborImage.setImageDrawable(null)
+   swipeNeighborImage.tag=null
+   swipeNeighborImage.visibility=View.GONE
+   swipeNeighborImage.translationX=0f
+  }
+  val candidates=mutableListOf<Bitmap>()
+  swipePreviousBitmap?.let { if(it!==keep && candidates.none { found -> found===it }) candidates.add(it) }
+  swipeNextBitmap?.let { if(it!==keep && candidates.none { found -> found===it }) candidates.add(it) }
+  swipePreviousBitmap=null
+  swipeNextBitmap=null
+  swipePreviousIndex=-1
+  swipeNextIndex=-1
+  candidates.forEach { bitmap ->
+   if(!bitmap.isRecycled) try { bitmap.recycle() } catch(_:Exception) {}
+  }
+ }
+
+ private fun isSwipeImageFile(file:File):Boolean {
+  return file.extension.toLowerCase(java.util.Locale.ROOT) in setOf("jpg","jpeg","png","bmp","gif","webp")
+ }
+
+ private fun decodeSwipePreviewImage(file:File,generation:Int,token:Int):Bitmap? {
+  if(generation!=playbackGeneration || token!=swipePreviewToken || isFinishing || isDestroyed) return null
+  val bounds=BitmapFactory.Options().apply { inJustDecodeBounds=true }
+  BitmapFactory.decodeFile(file.absolutePath,bounds)
+  if(bounds.outWidth<=0 || bounds.outHeight<=0) return null
+  val targetW=resources.displayMetrics.widthPixels.coerceAtLeast(640)
+  val targetH=resources.displayMetrics.heightPixels.coerceAtLeast(400)
+  var sample=1
+  while(bounds.outWidth/sample>targetW || bounds.outHeight/sample>targetH) sample*=2
+  while(sample<=512) {
+   if(generation!=playbackGeneration || token!=swipePreviewToken || isFinishing || isDestroyed) return null
+   try {
+    return BitmapFactory.decodeFile(file.absolutePath,BitmapFactory.Options().apply {
+     inJustDecodeBounds=false
+     inSampleSize=sample
+     inPreferredConfig=Bitmap.Config.ARGB_8888
+    })
+   } catch(e:OutOfMemoryError) {
+    android.util.Log.w("UsbPlayer","Swipe preview decode ran out of memory; reducing preview resolution: "+file.name,e)
+    sample*=2
+   }
+  }
+  return null
+ }
+
+ private fun preloadImageSwipeNeighbors(generation:Int) {
+  if(generation!=playbackGeneration || image.visibility!=View.VISIBLE || activeItems.size<2) return
+  val previousIndex=(index-1+activeItems.size)%activeItems.size
+  val nextIndex=(index+1)%activeItems.size
+  val previousFile=activeItems.getOrNull(previousIndex)?.takeIf { isSwipeImageFile(it) }
+  val nextFile=activeItems.getOrNull(nextIndex)?.takeIf { isSwipeImageFile(it) }
+  swipePreviousIndex=previousIndex
+  swipeNextIndex=nextIndex
+  swipePreviousBitmap=null
+  swipeNextBitmap=null
+  val targets=linkedMapOf<String,File>()
+  previousFile?.let { targets[it.absolutePath]=it }
+  nextFile?.let { targets[it.absolutePath]=it }
+  if(targets.isEmpty()) return
+  val token=++swipePreviewToken
+  try {
+   imageWorker.execute {
+    val decoded=linkedMapOf<String,Bitmap?>()
+    for((filePath,file) in targets) {
+     if(generation!=playbackGeneration || token!=swipePreviewToken) break
+     decoded[filePath]=decodeSwipePreviewImage(file,generation,token)
+    }
+    handler.post {
+     if(generation!=playbackGeneration || token!=swipePreviewToken || isFinishing || isDestroyed) {
+      val stale=mutableListOf<Bitmap>()
+      decoded.values.filterNotNull().forEach { bitmap ->
+       if(stale.none { it===bitmap }) stale.add(bitmap)
+      }
+      stale.forEach { if(!it.isRecycled) try { it.recycle() } catch(_:Exception) {} }
+      return@post
+     }
+     swipePreviousBitmap=previousFile?.let { decoded[it.absolutePath] }
+     swipeNextBitmap=nextFile?.let { decoded[it.absolutePath] }
+     if(imageSwipeActive && imageSwipeDragging && imageSwipeGeneration==generation) {
+      updateImageSwipeVisual(imageSwipeDeltaX)
+     }
+    }
+   }
+  } catch(e:java.util.concurrent.RejectedExecutionException) {
+   android.util.Log.w("UsbPlayer","Swipe preview worker is shutting down",e)
+  }
+ }
+
+ private fun updateImageSwipeVisual(deltaX:Float) {
+  if(!imageSwipeActive || !imageSwipeDragging || !::swipeNeighborImage.isInitialized) return
+  val direction=if(deltaX<0f) 1 else -1
+  imageSwipeDirection=direction
+  val preview=if(direction>0) swipeNextBitmap else swipePreviousBitmap
+  val expectedIndex=if(direction>0) swipeNextIndex else swipePreviousIndex
+  if(preview==null || preview.isRecycled || expectedIndex<0) {
+   image.translationX=0f
+   swipeNeighborImage.visibility=View.GONE
+   return
+  }
+  if(swipeNeighborImage.tag!==preview) {
+   swipeNeighborImage.setImageBitmap(preview)
+   swipeNeighborImage.tag=preview
+  }
+  val width=(stagePanel.width.takeIf { it>0 } ?: image.width).toFloat().coerceAtLeast(1f)
+  val clamped=deltaX.coerceIn(-width,width)
+  image.translationX=clamped
+  swipeNeighborImage.translationX=(if(direction>0) width else -width)+clamped
+  swipeNeighborImage.visibility=View.VISIBLE
+ }
+
+ private fun resetImageSwipe(animate:Boolean,resumeTimer:Boolean=true) {
+  val generation=playbackGeneration
+  val wasDragging=imageSwipeDragging
+  val direction=imageSwipeDirection
+  imageSwipeActive=false
+  imageSwipeDragging=false
+  imageSwipeDirection=0
+  imageSwipeDeltaX=0f
+  if(animate && wasDragging) {
+   val width=(stagePanel.width.takeIf { it>0 } ?: image.width).toFloat()
+   image.animate().cancel()
+   swipeNeighborImage.animate().cancel()
+   image.animate().translationX(0f).setDuration(150L).withEndAction {
+    if(generation==playbackGeneration) {
+     swipeNeighborImage.setImageDrawable(null)
+     swipeNeighborImage.tag=null
+     swipeNeighborImage.visibility=View.GONE
+     swipeNeighborImage.translationX=0f
+     if(resumeTimer && !imagePaused && image.visibility==View.VISIBLE) scheduleImageAdvance(generation)
+    }
+   }.start()
+   val neighborStart=if(direction>0) width else -width
+   swipeNeighborImage.animate().translationX(neighborStart).setDuration(150L).start()
+  } else {
+   image.animate().cancel()
+   image.translationX=0f
+   swipeNeighborImage.animate().cancel()
+   swipeNeighborImage.setImageDrawable(null)
+   swipeNeighborImage.tag=null
+   swipeNeighborImage.visibility=View.GONE
+   swipeNeighborImage.translationX=0f
+   if(resumeTimer && !imagePaused && image.visibility==View.VISIBLE) scheduleImageAdvance(generation)
+  }
+ }
+
+ private fun completeImageSwipe(direction:Int,generation:Int):Boolean {
+  if(generation!=playbackGeneration || activeItems.size<2) return false
+  val targetIndex=if(direction>0) (index+1)%activeItems.size else (index-1+activeItems.size)%activeItems.size
+  val preview=if(direction>0) swipeNextBitmap else swipePreviousBitmap
+  if(targetIndex==index || preview==null || preview.isRecycled ||
+   !isSwipeImageFile(activeItems[targetIndex])) return false
+  val width=(stagePanel.width.takeIf { it>0 } ?: image.width).toFloat().coerceAtLeast(1f)
+  val exitX=if(direction>0) -width else width
+  image.animate().cancel()
+  swipeNeighborImage.animate().cancel()
+  swipeNeighborImage.animate().translationX(0f).setDuration(190L).start()
+  image.animate().translationX(exitX).setDuration(190L).withEndAction {
+   if(generation!=playbackGeneration) return@withEndAction
+   val incoming=if(direction>0) swipeNextBitmap else swipePreviousBitmap
+   if(incoming==null || incoming.isRecycled) {
+    resetImageSwipe(false)
+    return@withEndAction
+   }
+   val old=currentImageBitmap
+   index=targetIndex
+   currentImageBitmap=incoming
+   image.setImageBitmap(incoming)
+   image.translationX=0f
+   if(old!=null && old!==incoming && !old.isRecycled) {
+    try { old.recycle() } catch(_:Exception) {}
+   }
+   clearSwipePreviews(incoming)
+   showCurrentMediaInfo()
+   // Re-decode the selected photo at the normal playback quality while keeping
+   // this preview visible, so the transition remains smooth without extra RAM.
+   play()
+   showVideoControls()
+  }.start()
+  return true
+ }
+
  private fun clearCurrentImage() {
-  if(::image.isInitialized) image.setImageDrawable(null)
+  if(::image.isInitialized) {
+   image.animate().cancel()
+   image.translationX=0f
+   image.setImageDrawable(null)
+  }
+  clearSwipePreviews(null)
   val old=currentImageBitmap
   currentImageBitmap=null
   if(old!=null && !old.isRecycled) {
@@ -2114,6 +2333,7 @@ class MainActivity: Activity() {
     consecutivePlaybackErrors=0
     updatePlaybackControlLabel()
     scheduleImageAdvance(generation)
+    preloadImageSwipeNeighbors(generation)
    } catch(t:Throwable) {
     android.util.Log.e("UsbPlayer","GIF display failed: ${file.name}",t)
     scheduleMediaPlaybackFailure(file,"图片","GIF 图片无法解码",generation)
@@ -2146,6 +2366,7 @@ class MainActivity: Activity() {
     updatePlaybackControlLabel()
     android.util.Log.i("UsbPlayer","Image displayed: ${file.name}, bitmap=${decoded!!.width}x${decoded!!.height}")
     scheduleImageAdvance(generation)
+    preloadImageSwipeNeighbors(generation)
    }
   }
  }
@@ -3120,31 +3341,113 @@ class MainActivity: Activity() {
   videoControlPlay.text=if(playing) "暂停" else "播放"
  }
 
- private fun createPlaybackTouchListener():View.OnTouchListener {
-  var downX=0f
-  var downY=0f
+ private fun createPlaybackTouchListener(forImage:Boolean):View.OnTouchListener {
+  if(!forImage) {
+   var downX=0f
+   var downY=0f
+   return View.OnTouchListener { _,event ->
+    when(event.actionMasked) {
+     android.view.MotionEvent.ACTION_DOWN -> {
+      downX=event.x
+      downY=event.y
+      true
+     }
+     android.view.MotionEvent.ACTION_MOVE -> true
+     android.view.MotionEvent.ACTION_UP -> {
+      val dx=event.x-downX
+      val dy=event.y-downY
+      val horizontal=kotlin.math.abs(dx)>dp(72) && kotlin.math.abs(dx)>kotlin.math.abs(dy)*1.25f
+      val moved=kotlin.math.abs(dx)>dp(18) || kotlin.math.abs(dy)>dp(18)
+      if(horizontal) {
+       if(dx<0f) advance() else previous()
+       showVideoControls()
+      } else if(!moved) {
+       showVideoControls()
+      }
+      true
+     }
+     android.view.MotionEvent.ACTION_CANCEL -> true
+     else -> true
+    }
+   }
+  }
   return View.OnTouchListener { _,event ->
    when(event.actionMasked) {
     android.view.MotionEvent.ACTION_DOWN -> {
-     downX=event.x
-     downY=event.y
+     imageSwipeActive=true
+     imageSwipeDragging=false
+     imageSwipeDirection=0
+     imageSwipeDeltaX=0f
+     imageSwipeDownX=event.rawX
+     imageSwipeDownY=event.rawY
+     imageSwipeDownAt=event.eventTime
+     imageSwipeGeneration=playbackGeneration
+     cancelScheduledImageAdvance()
+     image.animate().cancel()
+     image.translationX=0f
+     swipeNeighborImage.animate().cancel()
+     swipeNeighborImage.visibility=View.GONE
+     swipeNeighborImage.translationX=0f
      true
     }
-    android.view.MotionEvent.ACTION_MOVE -> true
-    android.view.MotionEvent.ACTION_UP -> {
-     val dx=event.x-downX
-     val dy=event.y-downY
-     val horizontal=kotlin.math.abs(dx)>dp(72) && kotlin.math.abs(dx)>kotlin.math.abs(dy)*1.25f
-     val moved=kotlin.math.abs(dx)>dp(18) || kotlin.math.abs(dy)>dp(18)
-     if(horizontal) {
-      if(dx<0f) advance() else previous()
-      showVideoControls()
-     } else if(!moved) {
-      showVideoControls()
+    android.view.MotionEvent.ACTION_MOVE -> {
+     if(!imageSwipeActive || imageSwipeGeneration!=playbackGeneration) return@OnTouchListener true
+     val dx=event.rawX-imageSwipeDownX
+     val dy=event.rawY-imageSwipeDownY
+     if(kotlin.math.abs(dx)>dp(12) && kotlin.math.abs(dx)>kotlin.math.abs(dy)*1.15f) {
+      imageSwipeDragging=true
+      imageSwipeDeltaX=dx
+      updateImageSwipeVisual(dx)
      }
      true
     }
-    android.view.MotionEvent.ACTION_CANCEL -> true
+    android.view.MotionEvent.ACTION_UP -> {
+     if(!imageSwipeActive || imageSwipeGeneration!=playbackGeneration) {
+      resetImageSwipe(false)
+      showVideoControls()
+      return@OnTouchListener true
+     }
+     val dx=event.rawX-imageSwipeDownX
+     val dy=event.rawY-imageSwipeDownY
+     val elapsed=(event.eventTime-imageSwipeDownAt).coerceAtLeast(1L)
+     val distance=kotlin.math.abs(dx)
+     val width=(stagePanel.width.takeIf { it>0 } ?: image.width).toFloat().coerceAtLeast(1f)
+     val minimumDistance=maxOf(dp(76).toFloat(),width*0.18f)
+     val velocity=distance*1000f/elapsed.toFloat()
+     val quickSwipe=distance>dp(34) && velocity>850f
+     val horizontal=kotlin.math.abs(dx)>dp(18) && kotlin.math.abs(dx)>kotlin.math.abs(dy)*1.15f
+     val direction=if(dx<0f) 1 else -1
+     val shouldChange=horizontal && (distance>=minimumDistance || quickSwipe)
+     if(shouldChange) {
+      imageSwipeDragging=true
+      imageSwipeDeltaX=dx
+      imageSwipeDirection=direction
+      val generation=imageSwipeGeneration
+      imageSwipeActive=false
+      if(!completeImageSwipe(direction,generation)) {
+       // If the adjacent item is not an image (mixed playback), keep the existing
+       // playlist behavior rather than showing an empty preview.
+       resetImageSwipe(false,resumeTimer=false)
+       if(direction>0) advance() else previous()
+       showVideoControls()
+      } else {
+       imageSwipeDragging=false
+       imageSwipeDirection=0
+       showVideoControls()
+      }
+     } else {
+      val wasTap=!imageSwipeDragging && distance<dp(18) && kotlin.math.abs(dy)<dp(18)
+      resetImageSwipe(imageSwipeDragging)
+      showVideoControls()
+      if(wasTap && !imagePaused) scheduleImageAdvance(playbackGeneration)
+     }
+     true
+    }
+    android.view.MotionEvent.ACTION_CANCEL,
+    android.view.MotionEvent.ACTION_POINTER_DOWN -> {
+     resetImageSwipe(imageSwipeDragging)
+     true
+    }
     else -> true
    }
   }
@@ -4211,6 +4514,8 @@ class MainActivity: Activity() {
   playbackGeneration++
   val generation=playbackGeneration
   cancelScheduledImageAdvance()
+  clearSwipePreviews(currentImageBitmap)
+  if(::image.isInitialized) image.translationX=0f
   imagePaused=false
   showCurrentMediaInfo()
   setPlaybackMode(true)
