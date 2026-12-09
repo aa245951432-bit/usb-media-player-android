@@ -1461,6 +1461,10 @@ class MainActivity: Activity() {
   calendarClockLabel.text=timeFormatter.format(now.time)
 
   val selectedEvents=mutableListOf<String>()
+  val selectedHoliday=com.nlf.calendar.util.HolidayUtil.getHoliday(selectedYear,selectedMonth,selectedDay)
+  if(selectedHoliday!=null) selectedEvents.add(
+   selectedHoliday.name+(if(selectedHoliday.isWork()) "（调休上班）" else "（放假）")
+  )
   val selectedTerm=selectedLunar.jieQi
   if(selectedTerm.isNotEmpty()) selectedEvents.add(selectedTerm)
   selectedEvents.addAll(selectedLunar.festivals)
@@ -1507,7 +1511,12 @@ class MainActivity: Activity() {
     events.addAll(cellLunar.festivals)
     events.addAll(cellSolar.festivals)
     events.addAll(cellLunar.otherFestivals)
-    val eventText=events.distinct().firstOrNull().orEmpty()
+    val cellHoliday=com.nlf.calendar.util.HolidayUtil.getHoliday(
+     cellDate.get(java.util.Calendar.YEAR),
+     cellDate.get(java.util.Calendar.MONTH)+1,
+     day
+    )
+    val eventText=cellHoliday?.let { if(it.isWork()) "调休上班" else it.name } ?: events.distinct().firstOrNull().orEmpty()
     val lowerText=if(eventText.isNotEmpty()) eventText.take(5) else cellLunar.dayInChinese
     val display=android.text.SpannableString(day.toString()+"\n"+lowerText)
     val lowerStart=day.toString().length+1
